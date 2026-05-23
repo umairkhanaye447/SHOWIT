@@ -1,0 +1,88 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+Thumbs.db
+desktop.ini
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# VS Code related
+.vscode/
+.history/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+**/build/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.flutter-plugin-registrant
+ephemeral/
+
+# iOS / macOS related CocoaPods
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/App.framework
+**/ios/Flutter/xcshareddata/
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/GeneratedPluginRegistrant.*
+**/ios/Flutter/generated_plugin_registrant.*
+**/ios/Flutter/GeneratedPluginRegistrant.h
+**/ios/Flutter/GeneratedPluginRegistrant.m
+*.xcworkspace
+*.xcodeproj
+xcuserdata/
+
+# Android related
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/android/app/local.properties
+**/android/app/key.properties
+**/android/app/flutter_bootstrap.properties
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+.gradle/
+.cxx/
+**/android/app/build/
+**/android/build/
+
+# Node / Firebase Functions related
+node_modules/
+**/node_modules/
+functions/node_modules/
+functions/lib/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+pubsub-debug.log
+ui-debug.log
+
+# Symbolication/Obfuscation related
+app.*.symbols
+app.*.map.json

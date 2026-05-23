@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "403532366034",
+    "project_id": "showit-44abe",
+    "storage_bucket": "showit-44abe.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:403532366034:android:dc6c2ef093cd3664482d0b",
+        "android_client_info": {
+          "package_name": "com.example.showit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBlLfgH1oecUb-6xwhMfWlfJzfJO3hsJ08"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
