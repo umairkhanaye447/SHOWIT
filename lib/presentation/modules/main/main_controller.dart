@@ -13,7 +13,11 @@ class MainController extends GetxController {
   final currentIndex = 0.obs; // default tab
   final PageController pageController = PageController();
 
-  final showNormalFeed = true.obs;
+  /// `false` = Pinterest-style feed, `true` = normal list feed.
+  final showNormalFeed = false.obs;
+
+  /// 0 = Feed, 1 = Reels
+  final currentHomeSubTab = 0.obs;
 
   /// ----------------- FAB -----------------
   var isFabExpanded = false.obs;
@@ -82,6 +86,11 @@ class MainController extends GetxController {
       return;
     }
 
+    // Ensure Explore tab is visible so user sees results
+    if (currentIndex.value != 2) {
+      changeTab(2);
+    }
+
     final explore = _explore;
     explore.searchController.text = query;
     isFocused.value = true;
@@ -112,19 +121,41 @@ class MainController extends GetxController {
   void onInit() {
     super.onInit();
 
-    searchController.addListener(() {
-      searchText.value = searchController.text;
-      if (Get.isRegistered<ExploreController>()) {
-        final explore = _explore;
-        explore.searchController.text = searchController.text;
-        if (searchController.text.trim().isEmpty) {
-          explore.clearUserSearch();
+    searchController.addListener(_onSearchChanged);
+    focusNode.addListener(_onFocusChanged);
+
+    // Listen to home sub-tab changes (Feed vs Reels) and pause/resume videos accordingly
+    currentHomeSubTab.listen((tab) {
+      if (currentIndex.value == 0) {
+        if (tab == 1 && !showNormalFeed.value) {
+          // Switched to Reels tab and normal feed not shown
+          if (Get.isRegistered<HomeController>()) {
+            Get.find<HomeController>().resumeReelsVideos();
+          }
+        } else if (tab == 0) {
+          // Switched to normal Feed tab
+          if (Get.isRegistered<HomeController>()) {
+            Get.find<HomeController>().pauseReelsVideos();
+          }
         }
       }
     });
 
-    focusNode.addListener(() {
-      isFocused.value = focusNode.hasFocus;
+    // Listen to showNormalFeed changes and pause/resume videos
+    showNormalFeed.listen((isShown) {
+      if (currentIndex.value == 0 && currentHomeSubTab.value == 1) {
+        if (isShown) {
+          // Normal feed overlay shown, pause reels
+          if (Get.isRegistered<HomeController>()) {
+            Get.find<HomeController>().pauseReelsVideos();
+          }
+        } else {
+          // Normal feed overlay hidden, resume reels
+          if (Get.isRegistered<HomeController>()) {
+            Get.find<HomeController>().resumeReelsVideos();
+          }
+        }
+      }
     });
   }
 
@@ -132,8 +163,18 @@ class MainController extends GetxController {
     isFabExpanded.value = false;
     if (currentIndex.value != 0) {
       _applyChangeTab(0, clearNormalFeed: false);
-      showNormalFeed.value = false;
+      showNormalFeed.value = true;
       return;
+    }
+
+    // Pause or resume reels based on overlay state
+    final homeController = Get.find<HomeController>();
+    if (!showNormalFeed.value) {
+      // About to show normal feed, pause reels videos
+      homeController.pauseReelsVideos();
+    } else {
+      // About to hide normal feed, resume reels videos
+      homeController.resumeReelsVideos();
     }
     showNormalFeed.value = !showNormalFeed.value;
   }
@@ -144,6 +185,7 @@ class MainController extends GetxController {
       Get.back();
     }
     isFabExpanded.value = false;
+    showNormalFeed.value = false;
     changeTab(0);
   }
 
@@ -176,13 +218,20 @@ class MainController extends GetxController {
   }
 
   void _applyChangeTab(int index, {required bool clearNormalFeed}) {
-    final previous = currentIndex.value;
     currentIndex.value = index;
     if (clearNormalFeed) {
-      if (index != 0) {
-        showNormalFeed.value = false;
-      } else if (previous != 0) {
-        showNormalFeed.value = true;
+      showNormalFeed.value = false;
+    }
+
+    // Pause reels videos when leaving home tab or leaving reels sub-tab
+    if (index != 0) {
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().pauseReelsVideos();
+      }
+    } else if (currentHomeSubTab.value == 1) {
+      // On home tab but on reels sub-tab
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().resumeReelsVideos();
       }
     }
 
@@ -209,9 +258,31 @@ class MainController extends GetxController {
   /// ----------------- CLOSE -----------------
   @override
   void onClose() {
+    // Clear listeners before disposing
+    searchController.removeListener(_onSearchChanged);
+    focusNode.removeListener(_onFocusChanged);
+
+    // Now dispose the controllers
     searchController.dispose();
     focusNode.dispose();
     pageController.dispose();
     super.onClose();
+  }
+
+  void _onSearchChanged() {
+    if (searchController.text.isNotEmpty || searchController.text.isEmpty) {
+      searchText.value = searchController.text;
+      if (Get.isRegistered<ExploreController>()) {
+        final explore = _explore;
+        explore.searchController.text = searchController.text;
+        if (searchController.text.trim().isEmpty) {
+          explore.clearUserSearch();
+        }
+      }
+    }
+  }
+
+  void _onFocusChanged() {
+    isFocused.value = focusNode.hasFocus;
   }
 }

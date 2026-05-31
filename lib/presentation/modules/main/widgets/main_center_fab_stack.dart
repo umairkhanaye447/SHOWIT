@@ -44,6 +44,12 @@ class MainCenterFabStack extends StatelessWidget {
           bottom: 90,
           right: 20,
           child: Obx(() {
+            // Hide the pink "+" FAB button when on the Reels screen (Home sub-tab 1)
+            if (controller.currentIndex.value == 0 &&
+                controller.currentHomeSubTab.value == 1) {
+              return const SizedBox();
+            }
+
             return SizedBox(
               width: 60,
               height: _fabOptions.length * 70.0 + 60,

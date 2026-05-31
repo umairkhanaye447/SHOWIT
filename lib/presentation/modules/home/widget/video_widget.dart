@@ -3,8 +3,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:showit/core/utils/media_source_validator.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'dart:async';
 
 /// Feed video: **dispose** when scrolled away so ExoPlayer buffers are freed (avoids OOM).
+/// Enhanced with automatic memory cleanup when playback is disabled for extended periods.
 class VideoWidget extends StatefulWidget {
   final String videoUrl;
 
@@ -42,6 +44,10 @@ class _VideoWidgetState extends State<VideoWidget> {
   DateTime? _lastProgressUi;
   double _lastVisibleFraction = 0.0;
   bool _wasPlayingBeforeOverlay = false;
+  
+  /// Timer to dispose video when paused for extended duration
+  Timer? _pauseDisposeTimer;
+  static const Duration _pauseDisposeDelay = Duration(seconds: 3);
 
   static const double _playThreshold = 0.55;
 
@@ -57,6 +63,24 @@ class _VideoWidgetState extends State<VideoWidget> {
     }
     _lastProgressUi = now;
     setState(() {});
+  }
+
+  /// Cancel the pause dispose timer
+  void _cancelPauseDisposeTimer() {
+    _pauseDisposeTimer?.cancel();
+    _pauseDisposeTimer = null;
+  }
+
+  /// Start timer to dispose video if it stays paused
+  void _startPauseDisposeTimer() {
+    _cancelPauseDisposeTimer();
+    _pauseDisposeTimer = Timer(_pauseDisposeDelay, () {
+      // Only dispose if still paused and not playback enabled
+      if (!widget.isPlaybackEnabled && _controller != null && 
+          !_controller!.value.isPlaying && mounted) {
+        _releasePlayer();
+      }
+    });
   }
 
   Future<void> _startPlayback() async {
@@ -99,6 +123,7 @@ class _VideoWidgetState extends State<VideoWidget> {
       if (mounted && gen == _loadGeneration) {
         setState(() => _isPlaying = true);
       }
+      _cancelPauseDisposeTimer();
     } catch (_) {
       await c.dispose();
       if (mounted) {
@@ -115,6 +140,7 @@ class _VideoWidgetState extends State<VideoWidget> {
     _loadGeneration++;
     _lastProgressUi = null;
     _initializing = false;
+    _cancelPauseDisposeTimer();
 
     final c = _controller;
     _controller = null;
@@ -137,10 +163,13 @@ class _VideoWidgetState extends State<VideoWidget> {
       if (c != null && c.value.isInitialized && c.value.isPlaying) {
         c.pause();
         if (mounted) setState(() => _isPlaying = false);
+        // Start timer to dispose after extended pause
+        _startPauseDisposeTimer();
       }
       return;
     }
 
+    _cancelPauseDisposeTimer();
     final f = info.visibleFraction;
 
     if (f >= _playThreshold) {
@@ -167,9 +196,11 @@ class _VideoWidgetState extends State<VideoWidget> {
       if (c.value.isPlaying) {
         c.pause();
         _isPlaying = false;
+        _startPauseDisposeTimer();
       } else {
         c.play();
         _isPlaying = true;
+        _cancelPauseDisposeTimer();
       }
     });
   }
@@ -201,7 +232,10 @@ class _VideoWidgetState extends State<VideoWidget> {
       _wasPlayingBeforeOverlay = c.value.isPlaying;
       c.pause();
       if (mounted) setState(() => _isPlaying = false);
+      // Start timer to dispose after extended pause
+      _startPauseDisposeTimer();
     } else {
+      _cancelPauseDisposeTimer();
       if (_wasPlayingBeforeOverlay && _lastVisibleFraction >= _playThreshold) {
         c.play();
         if (mounted) setState(() => _isPlaying = true);
@@ -212,6 +246,7 @@ class _VideoWidgetState extends State<VideoWidget> {
 
   @override
   void dispose() {
+    _cancelPauseDisposeTimer();
     _releasePlayer(notify: false);
     super.dispose();
   }

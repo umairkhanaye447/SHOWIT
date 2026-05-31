@@ -17,7 +17,7 @@ class UserProfileController extends GetxController {
   final RxBool hasProfileData = false.obs;
 
   RxString name = "Fiona Wuada".obs;
-  RxString bio = "Fashion Designer | Artist".obs;
+  RxString bio = "".obs;
   RxString profilePhoto = "".obs;
   RxString email = "".obs;
 

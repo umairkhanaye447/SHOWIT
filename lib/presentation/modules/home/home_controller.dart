@@ -233,7 +233,9 @@ class HomeController extends GetxController {
   bool get hasMoreFeed => _hasMore;
 
   final ScrollController scrollController = ScrollController();
+  final ScrollController normalFeedScrollController = ScrollController();
   Timer? _scrollDebounce;
+  Timer? _normalScrollDebounce;
 
   @override
   void onInit() {
@@ -242,6 +244,7 @@ class HomeController extends GetxController {
     _initialLoad();
 
     scrollController.addListener(_onScrollDebounced);
+    normalFeedScrollController.addListener(_onNormalScrollDebounced);
   }
 
   void _onScrollDebounced() {
@@ -251,6 +254,17 @@ class HomeController extends GetxController {
     if (pos.pixels < pos.maxScrollExtent - 500) return;
     _scrollDebounce?.cancel();
     _scrollDebounce = Timer(const Duration(milliseconds: 240), () {
+      fetchMorePosts();
+    });
+  }
+
+  void _onNormalScrollDebounced() {
+    if (!normalFeedScrollController.hasClients) return;
+    final pos = normalFeedScrollController.position;
+    if (pos.maxScrollExtent <= 0) return;
+    if (pos.pixels < pos.maxScrollExtent - 500) return;
+    _normalScrollDebounce?.cancel();
+    _normalScrollDebounce = Timer(const Duration(milliseconds: 240), () {
       fetchMorePosts();
     });
   }
@@ -367,7 +381,16 @@ class HomeController extends GetxController {
     posts.refresh();
 
     try {
-      await repository.likePost(post.id!);
+      final response = await repository.likePost(post.id!);
+      if (response != null && response['success'] == true) {
+        final data = response['data'];
+        if (data != null) {
+          post.isLiked = data['liked'] ?? post.isLiked;
+          post.likesCount = data['likes_count'] ?? post.likesCount;
+          posts[index] = post;
+          posts.refresh();
+        }
+      }
     } catch (e) {
       post.isLiked = previousLiked;
       post.likesCount = previousCount;
@@ -584,10 +607,30 @@ class HomeController extends GetxController {
     );
   }
 
+  /// ================= VIDEO LIFECYCLE MANAGEMENT =================
+  /// Track if reels are currently visible
+  final reelsVisible = true.obs;
+
+  /// Pause all reel videos (when navigating away from reels tab)
+  void pauseReelsVideos() {
+    reelsVisible.value = false;
+  }
+
+  /// Resume reel videos (when returning to reels tab)
+  void resumeReelsVideos() {
+    reelsVisible.value = true;
+  }
+
   @override
   void onClose() {
     _scrollDebounce?.cancel();
+    _normalScrollDebounce?.cancel();
     scrollController.dispose();
+    normalFeedScrollController.dispose();
+    
+    // Clean up resources when leaving home screen
+    pauseReelsVideos();
+    
     super.onClose();
   }
 

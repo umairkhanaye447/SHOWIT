@@ -12,6 +12,8 @@ import '../modules/create_post/create_post_binding.dart';
 import '../modules/create_post/create_post_view.dart';
 import '../modules/create_post/create_write_post_binding.dart';
 import '../modules/create_post/create_write_post_view.dart';
+import '../modules/explore/bindings/pinterest_detail_binding.dart';
+import '../modules/explore/views/pinterest_detail_view.dart';
 import '../modules/post_detail_view.dart';
 import '../modules/userprofile/user_profile_binding.dart';
 import '../modules/userprofile/userprofile_view.dart';
@@ -137,6 +139,13 @@ class AppPages {
       transitionDuration: const Duration(milliseconds: 650),
     ),
     GetPage(name: "/postDetail", page: () => PostDetailView()),
+    GetPage(
+      name: AppRoutes.pinterestDetail,
+      page: () => const PinterestDetailView(),
+      binding: PinterestDetailBinding(),
+      transition: Transition.fadeIn,
+      transitionDuration: const Duration(milliseconds: 300),
+    ),
   ];
 }
 

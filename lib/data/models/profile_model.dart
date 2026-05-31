@@ -21,8 +21,10 @@ class Data {
   Statistics? statistics;
   List<dynamic> enrollments;
   List<Work> works;
+  bool? isFollowing;
+  int? followingCount;
 
-  Data({this.user, this.statistics, List<dynamic>? enrollments, List<Work>? works})
+  Data({this.user, this.statistics, List<dynamic>? enrollments, List<Work>? works, this.isFollowing, this.followingCount})
       : enrollments = enrollments ?? [],
         works = works ?? [];
 
@@ -33,6 +35,8 @@ class Data {
     statistics = json['statistics'] != null
         ? Statistics.fromJson(json['statistics'])
         : null;
+    isFollowing = json['is_following'];
+    followingCount = json['following_count'];
 
     if (json['enrollments'] != null && json['enrollments'] is List) {
       enrollments = json['enrollments'] as List;
@@ -48,6 +52,8 @@ class Data {
     'statistics': statistics?.toJson(),
     'enrollments': enrollments,
     'works': works.map((e) => e.toJson()).toList(),
+    'is_following': isFollowing,
+    'following_count': followingCount,
   };
 }
 

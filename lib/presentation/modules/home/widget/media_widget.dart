@@ -65,6 +65,7 @@ class MediaWidget extends StatelessWidget {
   final String? thumbnailUrl;
 
   final bool compactNetworkCache;
+  final String? previewImageUrl;
 
   /// When true, still images and video thumbnails expand to the parent
   /// (e.g. video/image masonry cells with fixed height).
@@ -88,6 +89,7 @@ class MediaWidget extends StatelessWidget {
     this.showThumbnailOnly = false,
     this.thumbnailUrl,
     this.compactNetworkCache = false,
+    this.previewImageUrl,
     this.forGrid = false,
     this.playbackEnabled = true,
     this.useVideoCoverFit = false,
@@ -131,6 +133,20 @@ class MediaWidget extends StatelessWidget {
       return const SizedBox();
     }
 
+    /// Calculate appropriate cache sizes based on context
+    final memW = compactNetworkCache
+        ? NetworkImageCache.gridMem
+        : NetworkImageCache.feedMemW;
+    final memH = compactNetworkCache
+        ? NetworkImageCache.gridMem
+        : NetworkImageCache.feedMemH;
+    final diskW = compactNetworkCache
+        ? NetworkImageCache.gridDisk
+        : NetworkImageCache.feedDiskW;
+    final diskH = compactNetworkCache
+        ? NetworkImageCache.gridDisk
+        : NetworkImageCache.feedDiskH;
+
     /// ===============================
     /// VIDEO THUMBNAIL (grid/explore/video feed mode)
     /// ===============================
@@ -166,18 +182,6 @@ class MediaWidget extends StatelessWidget {
           size: 40,
         ),
       );
-      final memW = compactNetworkCache
-          ? NetworkImageCache.gridMem
-          : NetworkImageCache.feedMemW;
-      final memH = compactNetworkCache
-          ? NetworkImageCache.gridMem
-          : NetworkImageCache.feedMemH;
-      final diskW = compactNetworkCache
-          ? NetworkImageCache.gridDisk
-          : NetworkImageCache.feedDiskW;
-      final diskH = compactNetworkCache
-          ? NetworkImageCache.gridDisk
-          : NetworkImageCache.feedDiskH;
 
       Widget frameFromVideo() => VideoFrameThumbnail(
             videoUrl: fileUrl!,
@@ -193,10 +197,10 @@ class MediaWidget extends StatelessWidget {
             CachedNetworkImage(
               imageUrl: thumb,
               fit: BoxFit.cover,
-              // memCacheWidth: memW,
-              // memCacheHeight: memH,
-              // maxWidthDiskCache: diskW,
-              // maxHeightDiskCache: diskH,
+              memCacheWidth: memW,
+              memCacheHeight: memH,
+              maxWidthDiskCache: diskW,
+              maxHeightDiskCache: diskH,
               placeholder: (_, __) => simpleThumbLoading,
               errorWidget: (_, __, ___) => frameFromVideo(),
             ),
@@ -234,11 +238,12 @@ class MediaWidget extends StatelessWidget {
         useContainFit: useVideoContainFit,
         useNaturalHeight: useNaturalVideoHeight,
         fixedHeight: fixedMediaHeight,
+        previewImageUrl: _safeImage(previewImageUrl ?? thumbnailUrl),
       );
     }
 
     /// ===============================
-    /// IMAGE (SAFE LOAD)
+    /// IMAGE (SAFE LOAD with optimized caching)
     /// ===============================
     final safeUrl = _safeImage(fileUrl);
 
@@ -249,29 +254,16 @@ class MediaWidget extends StatelessWidget {
       );
     }
 
-    final memW = compactNetworkCache
-        ? NetworkImageCache.gridMem
-        : NetworkImageCache.feedMemW;
-    final memH = compactNetworkCache
-        ? NetworkImageCache.gridMem
-        : NetworkImageCache.feedMemH;
-    final diskW = compactNetworkCache
-        ? NetworkImageCache.gridDisk
-        : NetworkImageCache.feedDiskW;
-    final diskH = compactNetworkCache
-        ? NetworkImageCache.gridDisk
-        : NetworkImageCache.feedDiskH;
-
     final image = CachedNetworkImage(
         imageUrl: safeUrl,
         fit: useImageContainFit ? BoxFit.contain : BoxFit.cover,
       alignment: imageAlignment,
       width: forGrid ? null : double.infinity,
       height: forGrid ? null : fixedMediaHeight,
-        // memCacheWidth: memW,
-        // memCacheHeight: memH,
-        // maxWidthDiskCache: diskW,
-        // maxHeightDiskCache: diskH,
+        memCacheWidth: memW,
+        memCacheHeight: memH,
+        maxWidthDiskCache: diskW,
+        maxHeightDiskCache: diskH,
         placeholder: (_, __) => Container(color: Colors.grey.shade300),
         errorWidget: (_, __, ___) =>
             const Icon(Icons.broken_image, color: Colors.white),
@@ -294,6 +286,10 @@ class MediaWidget extends StatelessWidget {
           fit: BoxFit.fitWidth,
           alignment: Alignment.topCenter,
           width: double.infinity,
+          memCacheWidth: memW,
+          memCacheHeight: memH,
+          maxWidthDiskCache: diskW,
+          maxHeightDiskCache: diskH,
           placeholder: (_, __) => SizedBox(
             height: 260,
             child: Container(color: Colors.grey.shade300),

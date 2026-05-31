@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import 'widgets/home_feed_reels_tabs.dart';
 import 'views/reels_screen.dart';
 import 'views/video_feed_screen.dart';
@@ -35,13 +34,8 @@ class _HomeViewState extends State<HomeView> {
         PageView(
           controller: _pageController,
           scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(
-            parent: PageScrollPhysics(),
-          ),
-          children: const [
-            VideoFeedScreen(),
-            ReelsScreen(),
-          ],
+          physics: const BouncingScrollPhysics(parent: PageScrollPhysics()),
+          children: const [VideoFeedScreen(), ReelsScreen()],
         ),
         SafeArea(
           bottom: false,

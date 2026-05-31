@@ -40,7 +40,7 @@ class ProfileView extends GetView<ProfileController> {
                 horizontal: 16,
                 vertical: 12,
               ).copyWith(top: 30),
-              height: controller.isExpanded.value ? 460 : 330,
+
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
                 boxShadow: [
@@ -75,50 +75,55 @@ class ProfileView extends GetView<ProfileController> {
 
                     /// PROFILE IMAGE STACK
                     Stack(
+                      alignment: Alignment.center,
+                      clipBehavior: Clip.none,
                       children: [
-                        Container(
-                          height: 100,
-                          width: 140,
-                          margin: const EdgeInsets.only(left: 30),
+                        NetworkUserAvatar(
+                          imageUrl: user?.profilePhoto,
+                          displayName: user?.name,
+                          radius: 55,
+                          useLargeCache: true,
                         ),
 
-                        /// ✅ PROFILE IMAGE (same URL rules as feed avatars)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 30),
-                          child: NetworkUserAvatar(
-                            imageUrl: user?.profilePhoto,
-                            displayName: user?.name,
-                            radius: 55,
-                            useLargeCache: true,
-                          ),
-                        ),
-
+                        /// Offline Status
                         Positioned(
-                          right: 0,
-                          bottom: 45,
+                          right: -30,
+                          top: 43,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
+                              // color: theme.colorScheme.surface,
+                              color: Colors.transparent,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: const Color(0xff30D7EB),
+                                width: 1.5,
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.05),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   Icons.circle,
-                                  size: 8,
-                                  color: theme.colorScheme.primary,
+                                  size: 5,
+                                  color: Colors.pink, // Matching screenshot
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
                                   "Offline",
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.primary,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: Colors.pink,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ],
@@ -154,13 +159,25 @@ class ProfileView extends GetView<ProfileController> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const GradientBtn("Follow"),
+                        Obx(
+                          () => GestureDetector(
+                            onTap: controller.isTogglingFollow.value
+                                ? null
+                                : controller.toggleFollow,
+                            child: controller.isFollowing.value
+                                ? const OutlinedBtn(
+                                    "Unfollow",
+                                  ) // Usually Unfollow is outlined
+                                : const GradientBtn("Follow"),
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         GestureDetector(
                           onTap: () {
                             final user = controller.profile.value.data?.user;
                             if (user?.id != null) {
-                              final chatController = Get.isRegistered<ChatController>()
+                              final chatController =
+                                  Get.isRegistered<ChatController>()
                                   ? Get.find<ChatController>()
                                   : Get.put(ChatController());
                               chatController.startChatWithUser(
@@ -189,97 +206,57 @@ class ProfileView extends GetView<ProfileController> {
                               children: [
                                 const SizedBox(height: 15),
 
-                                /// ✅ STATS FROM API (counts + dividers top-aligned; labels row below)
+                                /// ✅ STATS FROM API
                                 Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    IntrinsicHeight(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Expanded(
-                                            child: Center(
-                                              child: Text(
-                                                "${stats?.totalLikes ?? 0}",
-                                                style: theme
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                              ),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Center(
+                                            child: Text(
+                                              "${controller.profile.value.data?.followingCount ?? 0}",
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
                                             ),
                                           ),
-                                          VerticalDivider(
-                                            width: 1,
-                                            thickness: 1,
-                                            indent: 0,
-                                            endIndent: 0,
-                                            color: theme.colorScheme.onSurface
-                                                .withOpacity(0.28),
-                                          ),
-                                          Expanded(
-                                            child: Center(
-                                              child: Text(
-                                                "${stats?.totalComments ?? 0}",
-                                                style: theme
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                              ),
+                                        ),
+                                        Expanded(
+                                          child: Center(
+                                            child: Text(
+                                              "0", // TODO: Add followers count to API
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
                                             ),
                                           ),
-                                          VerticalDivider(
-                                            width: 1,
-                                            thickness: 1,
-                                            indent: 0,
-                                            endIndent: 0,
-                                            color: theme.colorScheme.onSurface
-                                                .withOpacity(0.28),
-                                          ),
-                                          Expanded(
-                                            child: Center(
-                                              child: Text(
-                                                '${stats?.totalPushes ?? 0} / ${stats?.totalLikes ?? 0}',
-                                                style: theme
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                              ),
+                                        ),
+                                        Expanded(
+                                          child: Center(
+                                            child: Text(
+                                              '${stats?.totalPushes ?? 0}',
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
                                             ),
                                           ),
-                                          VerticalDivider(
-                                            width: 1,
-                                            thickness: 1,
-                                            indent: 0,
-                                            endIndent: 0,
-                                            color: theme.colorScheme.onSurface
-                                                .withOpacity(0.28),
-                                          ),
-                                          Expanded(
-                                            child: Center(
-                                              child: Text(
-                                                "${stats?.totalWorks ?? 0}",
-                                                style: theme
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                              ),
+                                        ),
+                                        Expanded(
+                                          child: Center(
+                                            child: Text(
+                                              "${stats?.totalWorks ?? 0}",
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
                                     const SizedBox(height: 4),
                                     Row(
@@ -287,7 +264,7 @@ class ProfileView extends GetView<ProfileController> {
                                         Expanded(
                                           child: Center(
                                             child: Text(
-                                              "Likes",
+                                              "Following",
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.bold,
@@ -296,11 +273,10 @@ class ProfileView extends GetView<ProfileController> {
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 1),
                                         Expanded(
                                           child: Center(
                                             child: Text(
-                                              "Comments",
+                                              "Followers",
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.bold,
@@ -309,11 +285,10 @@ class ProfileView extends GetView<ProfileController> {
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 1),
                                         Expanded(
                                           child: Center(
                                             child: Text(
-                                              "Pushes / Likes",
+                                              "Pushes",
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.bold,
@@ -322,11 +297,10 @@ class ProfileView extends GetView<ProfileController> {
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 1),
                                         Expanded(
                                           child: Center(
                                             child: Text(
-                                              "Works",
+                                              "Post",
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.bold,
@@ -359,29 +333,35 @@ class ProfileView extends GetView<ProfileController> {
 
                                   const SizedBox(height: 12),
                                 ],
+                                const SizedBox(height: 10),
 
-                                /// ICON ROW (unchanged)
+                                /// ICON ROW
                                 Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceAround,
                                   children: [
-                                    _buildFilterButton(
-                                      icon: Icons.grid_view,
-                                      label: 'All Posts',
-                                      index: 0,
-                                      theme: theme,
+                                    Expanded(
+                                      child: _buildFilterButton(
+                                        icon:
+                                            Icons.center_focus_strong_outlined,
+                                        // label: 'All Posts',
+                                        index: 0,
+                                        theme: theme,
+                                      ),
                                     ),
-                                    _buildFilterButton(
-                                      icon: Icons.image_outlined,
-                                      label: 'Images Only',
-                                      index: 1,
-                                      theme: theme,
+                                    Expanded(
+                                      child: _buildFilterButton(
+                                        icon: Icons.camera_alt_rounded,
+                                        // label: 'Images Only',
+                                        index: 1,
+                                        theme: theme,
+                                      ),
                                     ),
-                                    _buildFilterButton(
-                                      icon: Icons.trending_up,
-                                      label: 'Engagement',
-                                      index: 2,
-                                      theme: theme,
+                                    Expanded(
+                                      child: _buildFilterButton(
+                                        icon: Icons.grid_view_rounded,
+                                        // label: 'Engagement',
+                                        index: 2,
+                                        theme: theme,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -390,11 +370,14 @@ class ProfileView extends GetView<ProfileController> {
                           : const SizedBox(),
                     ),
 
-                    const SizedBox(height: 10),
-
-                    GestureDetector(
-                      onTap: controller.toggleExpand,
-                      child: const Icon(Icons.menu, color: Colors.grey),
+                    // const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Icon(
+                        Icons.menu_rounded,
+                        color: Colors.grey.shade400,
+                        size: 28,
+                      ),
                     ),
                   ],
                 ),
@@ -467,7 +450,7 @@ class ProfileView extends GetView<ProfileController> {
 
   Widget _buildFilterButton({
     required IconData icon,
-    required String label,
+    // required String label,
     required int index,
     required ThemeData theme,
   }) {
@@ -493,14 +476,14 @@ class ProfileView extends GetView<ProfileController> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: isSelected
-                  ? theme.colorScheme.primary
-                  : theme.textTheme.bodySmall?.color,
-            ),
-          ),
+          // Text(
+          //   label,
+          //   style: theme.textTheme.labelSmall?.copyWith(
+          //     color: isSelected
+          //         ? theme.colorScheme.primary
+          //         : theme.textTheme.bodySmall?.color,
+          //   ),
+          // ),
         ],
       ),
     );

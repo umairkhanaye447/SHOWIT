@@ -11,7 +11,19 @@ class CommentRepository {
     return CommentModel.fromJson(data);
   }
 
-  Future<void> postComment(int postId, String comment) async {
-    await service.postComment(postId, comment);
+  Future<CommentSubmissionResponse> postComment(
+    int postId,
+    String comment,
+  ) async {
+    final data = await service.postComment(postId, comment);
+    return CommentSubmissionResponse.fromJson(data);
+  }
+
+  Future<ReplySubmissionResponse> postReply(
+    int commentId,
+    String reply,
+  ) async {
+    final data = await service.postReply(commentId, reply);
+    return ReplySubmissionResponse.fromJson(data);
   }
 }

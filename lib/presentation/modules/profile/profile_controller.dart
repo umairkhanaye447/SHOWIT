@@ -4,6 +4,7 @@ import 'dart:developer';
 import 'package:get/get.dart';
 import '../../../data/models/profile_model.dart';
 import '../../../data/repositories/profile_repository.dart';
+import '../../../data/repositories/home_repository.dart' as showit_home_repo;
 
 class ProfileController extends GetxController {
   final ProfileRepository repository;
@@ -96,11 +97,51 @@ class ProfileController extends GetxController {
       final response = await repository.getOtherUserProfile(userId!);
 
       profile.value = response;
+      
+      // Update follow status from response
+      // It might be in data.isFollowing or we default to false if not provided
+      isFollowing.value = response.data?.isFollowing ?? false;
+      
       log(" fetching profile: ${profile.value}");
     } catch (e) {
       log("Error fetching profile: $e");
     }
 
     isLoading.value = false;
+  }
+  
+  var isFollowing = false.obs;
+  var isTogglingFollow = false.obs;
+
+  Future<void> toggleFollow() async {
+    if (userId == null || isTogglingFollow.value) return;
+
+    isTogglingFollow.value = true;
+    final previousState = isFollowing.value;
+    isFollowing.value = !previousState;
+
+    try {
+      dynamic response;
+      final homeRepo = Get.find<showit_home_repo.HomeRepository>();
+      
+      if (previousState) {
+        response = await homeRepo.unfollowUser(userId!);
+      } else {
+        response = await homeRepo.followUser(userId!);
+      }
+      
+      // Update with exact response if available
+      if (response != null && response['data'] != null) {
+        if (response['data']['is_following'] != null) {
+           isFollowing.value = response['data']['is_following'];
+        }
+      }
+    } catch (e) {
+      isFollowing.value = previousState; // Revert on error
+      Get.snackbar('Error', 'Failed to update follow status');
+      log("Error toggling follow: $e");
+    } finally {
+      isTogglingFollow.value = false;
+    }
   }
 }

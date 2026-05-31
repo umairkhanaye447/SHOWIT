@@ -36,10 +36,15 @@ class CommentController extends GetxController {
     required this.homerepository,
     this.fixedPostId,
     this.onCommentsCountChanged,
-  });
+  }) {
+    if (fixedPostId != null && fixedPostId! > 0) {
+      postId = fixedPostId!;
+    }
+  }
 
   RxBool isLoading = false.obs;
   RxBool isPostingComment = false.obs;
+  RxBool isPostingReply = false.obs;
   bool _isFetchingDetail = false;
   DateTime? _lastFetchAttemptAt;
   DateTime? _nextDetailRetryAllowedAt;
@@ -205,13 +210,26 @@ class CommentController extends GetxController {
     }
 
     try {
-      await homerepository.likePost(postId);
+      final response = await homerepository.likePost(postId);
+      if (response != null && response['success'] == true) {
+        final data = response['data'];
+        if (data != null) {
+          isLiked.value = data['liked'] ?? isLiked.value;
+          likesCount.value = data['likes_count'] ?? likesCount.value;
+          
+          if (work.value != null) {
+            work.value!.isLiked = isLiked.value;
+            work.value!.likesCount = likesCount.value;
+            work.refresh();
+          }
+        }
+      }
     } catch (e) {
       /// rollback on failure
       isLiked.value = previousLiked;
       likesCount.value = previousCount;
 
-      print("Like error: $e");
+      debugPrint("Like error: $e");
     }
   }
 
@@ -222,39 +240,191 @@ class CommentController extends GetxController {
     }
   }
 
-  /// 💬 POST COMMENT (OPTIMISTIC UI)
+  final FocusNode commentFocusNode = FocusNode();
+  RxnInt replyingToCommentId = RxnInt(null);
+  RxnString replyingToName = RxnString(null);
+
+  void setReplyTo(int commentId, String userName) {
+    replyingToCommentId.value = commentId;
+    replyingToName.value = userName;
+    commentFocusNode.requestFocus();
+  }
+
+  void cancelReply() {
+    replyingToCommentId.value = null;
+    replyingToName.value = null;
+  }
+
+  /// 💬 POST COMMENT OR REPLY (OPTIMISTIC UI)
+  Future<void> submitInput() async {
+    if (replyingToCommentId.value != null) {
+      await sendReply(
+        commentId: replyingToCommentId.value!,
+        replyText: commentController.text,
+      );
+      commentController.clear();
+      cancelReply();
+    } else {
+      await sendComment();
+    }
+  }
+
   Future<void> sendComment() async {
     final rawText = commentController.text.trim();
     final text = rawText.length > 200 ? rawText.substring(0, 200) : rawText;
     if (text.isEmpty) return;
 
-    /// 🔥 Optimistic add
-    final newComment = Comments(
-      comment: text,
-      user: User(name: "You"),
-      replies: [],
-    );
-
-    work.value?.comments?.insert(0, newComment);
-    work.refresh();
-
-    /// keep toggles in sync
-    replyToggles.insert(0, false.obs);
-
-    commentController.clear();
-
     try {
       isPostingComment.value = true;
 
-      await repository.postComment(postId, text);
+      final response = await repository.postComment(postId, text);
+      final created = response.data?.comment;
 
-      /// silent refresh (no loader); bypass throttle so list updates after post
-      await fetchPostDetail(forceRefresh: true);
+      /// Optimistic UI with real response data from server
+      final newComment = Comments(
+        id: created?.id,
+        comment: created?.comment ?? text,
+        user: created?.user,
+        createdAt: created?.createdAt,
+        replies: [],
+      );
+
+      work.value?.comments ??= <Comments>[];
+      work.value?.comments?.insert(0, newComment);
+      work.value?.commentsCount = (work.value?.commentsCount ?? 0) + 1;
+      work.refresh();
+
+      /// keep toggles in sync
+      replyToggles.insert(0, false.obs);
+      commentController.clear();
+
       onCommentsCountChanged?.call(work.value?.commentsCount ?? 0);
     } catch (e) {
-      print("Post comment error: $e");
+      debugPrint("Post comment error: $e");
     } finally {
       isPostingComment.value = false;
+    }
+  }
+
+  Future<void> sendReply({
+    required int commentId,
+    required String replyText,
+  }) async {
+    final text = replyText.trim();
+    if (text.isEmpty || postId <= 0) return;
+
+    try {
+      isPostingReply.value = true;
+
+      final response = await repository.postReply(commentId, text);
+      
+      // Check if response is successful
+      if (response.success != true) {
+        if (kDebugMode) {
+          debugPrint("Reply failed: ${response.message}");
+        }
+        Get.snackbar(
+          'Reply Failed',
+          response.message ?? 'Could not post reply. Please try again.',
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+        );
+        return;
+      }
+
+      final created = response.data;
+      if (created == null) {
+        if (kDebugMode) {
+          debugPrint("Reply response data is null");
+        }
+        Get.snackbar(
+          'Error',
+          'Could not process reply. Please try again.',
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+        );
+        return;
+      }
+
+      // Create reply from response data
+      final reply = Replies(
+        id: created.replyId,
+        comment: created.reply ?? text,
+        createdAt: created.createdAt,
+        user: created.user ?? User(name: "You"),
+      );
+
+      // Find and update the comment with the new reply
+      final comments = work.value?.comments;
+      if (comments == null) {
+        if (kDebugMode) {
+          debugPrint("No comments found");
+        }
+        Get.snackbar(
+          'Error',
+          'Could not find comment to add reply.',
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+        );
+        return;
+      }
+
+      final index = comments.indexWhere((c) => c.id == commentId);
+      if (index < 0) {
+        if (kDebugMode) {
+          debugPrint("Comment with id $commentId not found");
+        }
+        Get.snackbar(
+          'Error',
+          'Could not find comment to add reply.',
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+        );
+        return;
+      }
+
+      // Add reply to the comment
+      comments[index].replies ??= <Replies>[];
+      comments[index].replies!.add(reply);
+      work.refresh();
+
+      // Show success feedback
+      Get.snackbar(
+        'Success',
+        'Reply posted successfully',
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint("Reply error: $e");
+      }
+
+      String errorMessage = 'Could not post reply. Please try again.';
+      if (e is DioException) {
+        if (e.type == DioExceptionType.connectionError) {
+          errorMessage = 'Connection error. Please check your internet.';
+        } else if (e.response?.data is Map && e.response?.data['message'] != null) {
+          errorMessage = e.response?.data['message'];
+        } else if (e.message != null) {
+          errorMessage = e.message ?? errorMessage;
+        }
+      }
+
+      Get.snackbar(
+        'Error',
+        errorMessage,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 3),
+      );
+    } finally {
+      isPostingReply.value = false;
     }
   }
 

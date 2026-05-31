@@ -40,7 +40,7 @@ class HomeService {
     }
 
     final response = await apiClient.get(
-      "/community/works",
+      "community/works",
       query: query,
     );
 
@@ -49,7 +49,7 @@ class HomeService {
 
   Future<dynamic> likePost(int id) async {
     final response = await apiClient.post(
-      "/works/$id/like",
+      "works/$id/like",
     );
 
     return response.data;
@@ -58,7 +58,7 @@ class HomeService {
     int limit = 10,
   }) async {
     final response = await apiClient.get(
-      "/users/recommended",
+      "users/recommended",
       query: {
         "limit": limit,
       },
@@ -85,7 +85,7 @@ class HomeService {
   /// FOLLOW USER
   Future<dynamic> followUser(int userId) async {
     final response = await apiClient.post(
-      "/users/$userId/follow",
+      "users/$userId/follow",
     );
 
     return response.data;
@@ -94,7 +94,7 @@ class HomeService {
   /// UNFOLLOW USER
   Future<dynamic> unfollowUser(int userId) async {
     final response = await apiClient.delete(
-      "/users/$userId/follow",
+      "users/$userId/follow",
     );
 
     return response.data;
@@ -102,13 +102,13 @@ class HomeService {
 
   /// PUSH POST
   Future<dynamic> pushPost(int id) async {
-    final response = await apiClient.post("/works/$id/push");
+    final response = await apiClient.post("works/$id/push");
     return response.data;
   }
 
   /// UNPUSH POST
   Future<dynamic> unpushPost(int id) async {
-    final response = await apiClient.delete("/works/$id/push");
+    final response = await apiClient.delete("works/$id/push");
     return response.data;
   }
 

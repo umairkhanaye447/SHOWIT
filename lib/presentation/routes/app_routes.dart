@@ -15,4 +15,5 @@ abstract class AppRoutes {
   static const onBoarding = '/onboarding';
   static const reels = '/reels';
   static const videoFeedDetail = '/video-feed-detail';
+  static const pinterestDetail = '/pinterest-detail';
 }

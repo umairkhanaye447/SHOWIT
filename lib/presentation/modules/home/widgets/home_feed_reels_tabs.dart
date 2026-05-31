@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:math' as math;
+import 'package:get/get_core/src/get_main.dart';
+import 'package:get/get_instance/src/extension_instance.dart';
+import 'package:showit/presentation/modules/main/main_controller.dart';
 
 class HomeFeedReelsTabs extends StatefulWidget {
   const HomeFeedReelsTabs({super.key, required this.pageController});
@@ -33,7 +37,15 @@ class _HomeFeedReelsTabsState extends State<HomeFeedReelsTabs> {
   }
 
   void _onPageTick() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      final mainController = Get.find<MainController>();
+      final page = widget.pageController.page ?? 0;
+      final rounded = page.round();
+      if (mainController.currentHomeSubTab.value != rounded) {
+        mainController.currentHomeSubTab.value = rounded;
+      }
+    }
   }
 
   double _pageValue() {
@@ -60,12 +72,19 @@ class _HomeFeedReelsTabsState extends State<HomeFeedReelsTabs> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return _SegmentedTabs(
-      page: _pageValue(),
-      theme: theme,
-      onSegmentTap: (int index) {
-        HapticFeedback.selectionClick();
-        _goToPage(index);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return _SegmentedTabs(
+          page: _pageValue(),
+          theme: theme,
+          maxWidth: constraints.maxWidth,
+          onSegmentTap: (int index) {
+            final mainController = Get.find<MainController>();
+            HapticFeedback.selectionClick();
+            mainController.currentHomeSubTab.value = index;
+            _goToPage(index);
+          },
+        );
       },
     );
   }
@@ -75,11 +94,13 @@ class _SegmentedTabs extends StatelessWidget {
   const _SegmentedTabs({
     required this.page,
     required this.theme,
+    required this.maxWidth,
     required this.onSegmentTap,
   });
 
   final double page;
   final ThemeData theme;
+  final double maxWidth;
   final ValueChanged<int> onSegmentTap;
 
   static const _innerW = 190.0;
@@ -98,9 +119,9 @@ class _SegmentedTabs extends StatelessWidget {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final labelScale = textScale > 1.1 ? 1.1 : textScale;
 
-    const innerW = _innerW;
+    final innerW = math.min(_innerW, maxWidth.isFinite ? maxWidth : _innerW);
     const innerH = _innerH;
-    const segmentW = innerW / 2.0;
+    final segmentW = innerW / 2.0;
     final thumbLeft = page * segmentW;
 
     final track = isDark
@@ -127,9 +148,7 @@ class _SegmentedTabs extends StatelessWidget {
             borderRadius: BorderRadius.circular(_outerR + 0.5),
             gradient: shellGradient,
             border: Border.all(
-              color: Colors.white.withValues(
-                alpha: isDark ? 0.20 : 0.45,
-              ),
+              color: Colors.white.withValues(alpha: isDark ? 0.20 : 0.45),
               width: 0.5,
             ),
           ),
@@ -242,11 +261,7 @@ class _TabLabel extends StatelessWidget {
               letterSpacing: 0.2,
               color: color,
             ),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
       ),

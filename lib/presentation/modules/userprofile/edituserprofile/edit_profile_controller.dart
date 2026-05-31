@@ -26,7 +26,7 @@ class EditProfileController extends GetxController {
   @override
   void onInit() {
     nameController.text = profileController.name.value;
-    bioController.text = profileController.bio.value;
+    // bioController.text = profileController.bio.value;
 
     super.onInit();
   }

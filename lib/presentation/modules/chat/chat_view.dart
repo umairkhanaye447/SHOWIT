@@ -254,6 +254,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:showit/core/widgets/app_image.dart';
+import 'package:showit/core/widgets/network_user_avatar.dart';
 import 'chat_controller.dart';
 
 class ChatView extends GetView<ChatController> {
@@ -344,12 +345,10 @@ class ChatView extends GetView<ChatController> {
                                           color: theme.colorScheme.primary,
                                         ),
                                 ),
-                                child: CircleAvatar(
+                                child: NetworkUserAvatar(
+                                  imageUrl: user.imageUrl,
+                                  displayName: user.name,
                                   radius: 28,
-                                  backgroundImage:
-                                      AppImage.safeNetworkProviderOrAsset(
-                                        user.imageUrl,
-                                      ),
                                 ),
                               ),
                               if (user.isOnline)
@@ -429,12 +428,10 @@ class ChatView extends GetView<ChatController> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                       leading: Stack(
                         children: [
-                          CircleAvatar(
+                          NetworkUserAvatar(
+                            imageUrl: chat.otherUserAvatar,
+                            displayName: chat.otherUserName,
                             radius: 28,
-                            backgroundImage:
-                                AppImage.safeNetworkProviderOrAsset(
-                                  chat.otherUserAvatar,
-                                ),
                           ),
                           if (chat.isOnline)
                             Positioned(

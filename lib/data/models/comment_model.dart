@@ -55,6 +55,8 @@ class Work {
   int? likesCount;
   int? commentsCount;
   bool? isLiked;
+  int? pushesCount;
+  bool? isPushed;
   String? createdAt;
   User? user;
   List<Comments>? comments;
@@ -74,6 +76,8 @@ class Work {
         this.likesCount,
         this.commentsCount,
         this.isLiked,
+        this.pushesCount,
+        this.isPushed,
         this.createdAt,
         this.user,
         this.comments});
@@ -93,6 +97,8 @@ class Work {
     likesCount = json['likes_count'];
     commentsCount = json['comments_count'];
     isLiked = json['is_liked'];
+    pushesCount = json['pushes_count'];
+    isPushed = json['is_pushed'];
     createdAt = json['created_at'];
     user = json['user'] != null ? new User.fromJson(json['user']) : null;
     if (json['comments'] != null) {
@@ -119,6 +125,8 @@ class Work {
     data['likes_count'] = this.likesCount;
     data['comments_count'] = this.commentsCount;
     data['is_liked'] = this.isLiked;
+    data['pushes_count'] = this.pushesCount;
+    data['is_pushed'] = this.isPushed;
     data['created_at'] = this.createdAt;
     if (this.user != null) {
       data['user'] = this.user!.toJson();
@@ -254,5 +262,72 @@ class Replies {
       data['user'] = this.user!.toJson();
     }
     return data;
+  }
+}
+
+class CommentSubmissionResponse {
+  bool? success;
+  String? message;
+  CommentSubmissionData? data;
+
+  CommentSubmissionResponse({this.success, this.message, this.data});
+
+  CommentSubmissionResponse.fromJson(Map<String, dynamic> json) {
+    success = json['success'];
+    message = json['message'];
+    data =
+        json['data'] != null
+            ? CommentSubmissionData.fromJson(json['data'])
+            : null;
+  }
+}
+
+class CommentSubmissionData {
+  Comments? comment;
+
+  CommentSubmissionData({this.comment});
+
+  CommentSubmissionData.fromJson(Map<String, dynamic> json) {
+    comment =
+        json['comment'] != null ? Comments.fromJson(json['comment']) : null;
+  }
+}
+
+class ReplySubmissionResponse {
+  bool? success;
+  String? message;
+  ReplySubmissionData? data;
+
+  ReplySubmissionResponse({this.success, this.message, this.data});
+
+  ReplySubmissionResponse.fromJson(Map<String, dynamic> json) {
+    success = json['success'];
+    message = json['message'];
+    data =
+        json['data'] != null ? ReplySubmissionData.fromJson(json['data']) : null;
+  }
+}
+
+class ReplySubmissionData {
+  int? replyId;
+  int? commentId;
+  String? reply;
+  User? user;
+  String? createdAt;
+
+  ReplySubmissionData({
+    this.replyId,
+    this.commentId,
+    this.reply,
+    this.user,
+    this.createdAt,
+  });
+
+  ReplySubmissionData.fromJson(Map<String, dynamic> json) {
+    replyId = json['reply_id'];
+    commentId = json['comment_id'];
+    reply = json['reply'];
+    user = json['user'] != null ? User.fromJson(json['user']) : null;
+    createdAt = json['created_at'];
   }
 }

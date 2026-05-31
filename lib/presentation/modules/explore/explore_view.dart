@@ -189,18 +189,21 @@ class ExploreView extends GetView<ExploreController> {
                             return GestureDetector(
                               onTap: () {
                                 Get.toNamed(
-                                  AppRoutes.comment,
-                                  arguments: post.id,
+                                  AppRoutes.pinterestDetail,
+                                  arguments: post,
                                 );
                               },
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(16),
-                                child: MediaWidget(
-                                  fileUrl: post.fileUrl,
-                                  mediaType: post.mediaType,
-                                  showThumbnailOnly: true,
-                                  thumbnailUrl: post.thumbnailUrl,
-                                  compactNetworkCache: true,
+                                child: Hero(
+                                  tag: 'post_${post.id}',
+                                  child: MediaWidget(
+                                    fileUrl: post.fileUrl,
+                                    mediaType: post.mediaType,
+                                    showThumbnailOnly: true,
+                                    thumbnailUrl: post.thumbnailUrl,
+                                    compactNetworkCache: true,
+                                  ),
                                 ),
                               ),
                             );

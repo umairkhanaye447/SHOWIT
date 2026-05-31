@@ -54,7 +54,7 @@ class MyApp extends StatelessWidget {
       getPages: AppPages.pages,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system, // 🔥
+      themeMode: ThemeMode.system,
     );
   }
 }

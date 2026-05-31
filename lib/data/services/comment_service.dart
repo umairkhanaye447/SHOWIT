@@ -7,19 +7,31 @@ class CommentService {
 
   /// GET post detail + comments
   Future getPostDetail(int postId) async {
-    final response = await apiClient.get("/works/$postId");
+    final response = await apiClient.get("works/$postId");
     return response.data;
   }
 
   /// POST comment
-  Future postComment(int postId, String comment) async {
+  Future<Map<String, dynamic>> postComment(int postId, String comment) async {
     final response = await apiClient.post(
-      "/works/$postId/comment",
+      "works/$postId/comment",
       data: {
         "comment": comment,
       },
     );
 
-    return response.data;
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  /// POST reply
+  Future<Map<String, dynamic>> postReply(int commentId, String reply) async {
+    final response = await apiClient.post(
+      "comments/$commentId/reply",
+      data: {
+        "reply": reply,
+      },
+    );
+
+    return Map<String, dynamic>.from(response.data);
   }
 }

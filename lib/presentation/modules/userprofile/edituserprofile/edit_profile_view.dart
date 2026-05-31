@@ -157,7 +157,7 @@ class EditProfileView extends GetView<EditProfileController> {
 
                   _inputField(
                     controller.bioController,
-                    "Fashion Designer | Artist",
+                    "",
                     context,
                     maxLength: 70,
                   ),
@@ -263,16 +263,12 @@ class EditProfileView extends GetView<EditProfileController> {
         controller: controller,
         maxLines: maxLines,
         maxLength: maxLength,
-        style: theme.textTheme.bodyLarge?.copyWith(
-          color: Colors.black,
-        ),
+        style: theme.textTheme.bodyLarge?.copyWith(color: Colors.black),
         cursorColor: Colors.black,
 
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: TextStyle(
-            color: Colors.grey.shade500,
-          ),
+          hintStyle: TextStyle(color: Colors.grey.shade500),
           filled: true,
           fillColor: Colors.grey.shade100,
 
