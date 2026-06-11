@@ -194,9 +194,14 @@ class AppDrawer extends GetView<AppDrawerController> {
                             ),
                             barrierDismissible: true,
                             confirm: GestureDetector(
-                              onTap: () {
-                                Get.back();
-                                controller.logout();
+                              onTap: () async {
+                                Get.back(); // close dialog
+
+                                Navigator.of(
+                                  Get.context!,
+                                ).pop(); // close drawer
+
+                                await controller.logout();
                               },
                               child: Container(
                                 width: double.infinity,

@@ -9,6 +9,7 @@ class HomeRepository {
 
   Future<dynamic> getCommunityPosts({
     required int page,
+    int perPage = 15,
     String? search,
     String? tag,
     int? userId,
@@ -16,6 +17,7 @@ class HomeRepository {
   }) async {
     final response = await service.getCommunityPosts(
       page: page,
+      perPage: perPage,
       search: search,
       tag: tag,
       userId: userId,

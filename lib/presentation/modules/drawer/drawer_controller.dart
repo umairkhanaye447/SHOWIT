@@ -8,7 +8,6 @@ import 'package:showit/core/network/network_exceptions.dart';
 import '../../routes/app_routes.dart';
 
 class AppDrawerController extends GetxController {
-
   final AuthRepository authRepository;
 
   AppDrawerController(this.authRepository);
@@ -29,35 +28,36 @@ class AppDrawerController extends GetxController {
   }
 
   Future<void> logout() async {
+    isLoading.value = true;
+
+    Future<void>? logoutRequest;
 
     try {
-
-      isLoading.value = true;
-
-      /// CALL LOGOUT API
-      await authRepository.logout();
-
+      /// Start the server logout, but do not wait on it before clearing state.
+      logoutRequest = authRepository.logout().timeout(
+        const Duration(seconds: 5),
+      );
     } catch (e) {
-
-      /// Even if API fails we still logout locally
       if (e is DioException) {
         final message = NetworkExceptions.getErrorMessage(e);
         Get.snackbar("Error", message);
       }
+    }
 
-    } finally {
-
-      /// CLEAR TOKEN
-     await _secureStorage.deleteAll();
+    try {
+      /// Clear local session first so navigation is never blocked by the API.
+      await _secureStorage.deleteAll();
       await _secureStorage.delete(key: "token");
       DioInterceptor.invalidateTokenCache();
-
-      /// NAVIGATE TO LOGIN
-      Get.offAllNamed(AppRoutes.login);
-
-      Get.snackbar("Success", "Logged out successfully");
-
-      isLoading.value = false;
+    } catch (_) {
+      /// Even if local cleanup fails, we still send the user back to login.
     }
+
+    Get.offAllNamed(AppRoutes.login);
+    Get.snackbar("Success", "Logged out successfully");
+
+    logoutRequest?.catchError((_) {});
+
+    isLoading.value = false;
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -24,6 +25,10 @@ class ReelsScreen extends GetView<HomeController> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.requestReelsFeedPrefetch();
+    });
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -65,10 +70,13 @@ class ReelsScreen extends GetView<HomeController> {
 
             return PageView.builder(
               scrollDirection: Axis.vertical,
+              allowImplicitScrolling: true,
               itemCount: videoPosts.length,
               onPageChanged: (index) {
-                if (index >= videoPosts.length - 2) {
-                  controller.fetchMorePosts();
+                unawaited(controller.warmReelWindow(videoPosts, index));
+
+                if (index >= videoPosts.length - 3) {
+                  unawaited(controller.prefetchNextFeedPage());
                 }
               },
               itemBuilder: (context, index) {
@@ -87,6 +95,8 @@ class ReelsScreen extends GetView<HomeController> {
                         () => MediaWidget(
                           fileUrl: videoUrl,
                           mediaType: post.mediaType,
+                          thumbnailUrl: post.thumbnailUrl,
+                          previewImageUrl: post.thumbnailUrl,
                           playbackEnabled: controller.reelsVisible.value,
                           useVideoCoverFit: true,
                           useNaturalVideoHeight: false,

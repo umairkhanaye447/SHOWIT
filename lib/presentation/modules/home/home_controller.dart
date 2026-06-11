@@ -199,9 +199,11 @@
 //
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:get/get.dart';
 import 'package:showit/core/services/push_purchase_service.dart';
 import 'package:showit/core/services/user_session_service.dart';
@@ -209,6 +211,7 @@ import '../../../data/models/community_post_model.dart';
 import '../../../data/models/follow_talents_model.dart';
 import '../../../data/repositories/home_repository.dart';
 import '../drawer/drawer_controller.dart';
+import '../home/widget/video_manager.dart';
 
 class HomeController extends GetxController {
   final HomeRepository repository;
@@ -228,6 +231,15 @@ class HomeController extends GetxController {
   DateTime? _lastTalentsFetchAt;
   int page = 1;
   bool _hasMore = true;
+  bool _isPrefetchingReels = false;
+  bool _reelsPrefetchRequested = false;
+  bool _initialMediaWarmupQueued = false;
+  final Set<String> _warmedMediaUrls = <String>{};
+
+  static const int _initialFeedPageSize = 10;
+  static const int _initialMediaWarmupCount = 10;
+  static const int _initialVideoWarmupCount = 5;
+  static const double _feedPrefetchExtentAfter = 1400;
 
   int get currentFeedPage => page;
   bool get hasMoreFeed => _hasMore;
@@ -251,10 +263,10 @@ class HomeController extends GetxController {
     if (!scrollController.hasClients) return;
     final pos = scrollController.position;
     if (pos.maxScrollExtent <= 0) return;
-    if (pos.pixels < pos.maxScrollExtent - 500) return;
+    if (pos.extentAfter > _feedPrefetchExtentAfter) return;
     _scrollDebounce?.cancel();
     _scrollDebounce = Timer(const Duration(milliseconds: 240), () {
-      fetchMorePosts();
+      prefetchNextFeedPage();
     });
   }
 
@@ -262,10 +274,10 @@ class HomeController extends GetxController {
     if (!normalFeedScrollController.hasClients) return;
     final pos = normalFeedScrollController.position;
     if (pos.maxScrollExtent <= 0) return;
-    if (pos.pixels < pos.maxScrollExtent - 500) return;
+    if (pos.extentAfter > _feedPrefetchExtentAfter) return;
     _normalScrollDebounce?.cancel();
     _normalScrollDebounce = Timer(const Duration(milliseconds: 240), () {
-      fetchMorePosts();
+      prefetchNextFeedPage();
     });
   }
 
@@ -295,7 +307,10 @@ class HomeController extends GetxController {
       isLoading.value = true;
       feedLoadError.value = null;
 
-      final response = await repository.getCommunityPosts(page: page);
+      final response = await repository.getCommunityPosts(
+        page: page,
+        perPage: _initialFeedPageSize,
+      );
 
       if (response == null) {
         feedLoadError.value = 'Could not load feed. Pull down to retry.';
@@ -313,6 +328,8 @@ class HomeController extends GetxController {
 
       posts.value = filtered;
       _hasMore = works.isNotEmpty;
+      _queueInitialMediaWarmup();
+      unawaited(_warmUpFeedMedia(filtered));
     } catch (e) {
       feedLoadError.value =
           'Could not load feed. Check connection and pull to refresh.';
@@ -349,6 +366,7 @@ class HomeController extends GetxController {
 
       page = nextPage;
       posts.addAll(filtered);
+      unawaited(_warmUpFeedMedia(filtered));
 
       if (works.length < 15) _hasMore = false;
 
@@ -360,12 +378,150 @@ class HomeController extends GetxController {
     }
   }
 
+  Future<void> prefetchNextFeedPage() async {
+    await fetchMorePosts();
+  }
+
   /// Pull-to-refresh
   Future<void> refreshPosts() async {
     page = 1;
     _hasMore = true;
     feedLoadError.value = null;
+    _initialMediaWarmupQueued = false;
+    _warmedMediaUrls.clear();
     await fetchPosts(force: true);
+  }
+
+  void _queueInitialMediaWarmup() {
+    if (_initialMediaWarmupQueued || posts.isEmpty) return;
+    _initialMediaWarmupQueued = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_warmUpInitialMedia());
+    });
+  }
+
+  Future<void> _warmUpInitialMedia() async {
+    final context = Get.context;
+    if (context == null || posts.isEmpty) return;
+
+    await _warmUpFeedMedia(posts.take(_initialMediaWarmupCount).toList());
+  }
+
+  Future<void> _warmUpFeedMedia(List<CommunityPostModel> items) async {
+    final context = Get.context;
+    if (context == null || items.isEmpty) return;
+
+    final imageUrls = <String>{};
+    final videoUrls = <String>{};
+
+    for (final post in items) {
+      final imageUrl = _prefetchImageUrl(post);
+      if (imageUrl != null) {
+        imageUrls.add(imageUrl);
+      }
+
+      if (_isVideoPost(post)) {
+        final videoUrl = post.fileUrl?.trim();
+        if (videoUrl != null && videoUrl.isNotEmpty) {
+          videoUrls.add(videoUrl);
+        }
+      }
+    }
+
+    final imageWarmups = imageUrls
+        .where(_shouldWarmMediaUrl)
+        .take(_initialMediaWarmupCount)
+        .map((url) => precacheImage(CachedNetworkImageProvider(url), context));
+
+    await Future.wait(imageWarmups);
+
+    final videoWarmups = videoUrls
+        .where(_shouldWarmMediaUrl)
+        .take(_initialVideoWarmupCount)
+        .map((url) async {
+          try {
+            await VideoControllerManager.instance.preload(url);
+          } catch (e) {
+            if (kDebugMode) {
+              debugPrint('Video warmup failed for $url: $e');
+            }
+          }
+        });
+
+    await Future.wait(videoWarmups);
+  }
+
+  String? _prefetchImageUrl(CommunityPostModel post) {
+    final thumb = post.thumbnailUrl?.trim();
+    if (thumb != null && thumb.isNotEmpty) return thumb;
+
+    final fileUrl = post.fileUrl?.trim();
+    if (fileUrl == null || fileUrl.isEmpty) return null;
+    if (_isVideoPost(post)) return null;
+    return fileUrl;
+  }
+
+  bool _shouldWarmMediaUrl(String url) {
+    if (url.isEmpty) return false;
+    return _warmedMediaUrls.add(url);
+  }
+
+  Future<void> ensureReelsFeed({int minimumVideoPosts = 3}) async {
+    if (_isPrefetchingReels) return;
+    _isPrefetchingReels = true;
+
+    try {
+      int videoCount = posts.where(_isVideoPost).length;
+      while (videoCount < minimumVideoPosts && hasMoreFeed) {
+        final before = posts.length;
+        await fetchMorePosts();
+        if (posts.length == before) break;
+        videoCount = posts.where(_isVideoPost).length;
+      }
+    } finally {
+      _isPrefetchingReels = false;
+    }
+  }
+
+  Future<void> requestReelsFeedPrefetch() async {
+    if (_reelsPrefetchRequested) return;
+    _reelsPrefetchRequested = true;
+    await ensureReelsFeed();
+  }
+
+  Future<void> warmReelWindow(
+    List<CommunityPostModel> videoPosts,
+    int currentIndex, {
+    int aheadCount = 2,
+  }) async {
+    if (videoPosts.isEmpty) return;
+
+    final urls = <String>[];
+    final start = currentIndex.clamp(0, videoPosts.length - 1);
+    final end = math.min(videoPosts.length, start + aheadCount + 1);
+
+    for (var i = start; i < end; i++) {
+      final post = videoPosts[i];
+      final url = post.fileUrl?.trim();
+      if (url == null || url.isEmpty) continue;
+      if (!_isVideoPost(post)) continue;
+      urls.add(url);
+    }
+
+    await Future.wait(
+      urls.map((url) => VideoControllerManager.instance.preload(url)),
+    );
+  }
+
+  bool _isVideoPost(CommunityPostModel post) {
+    return (post.mediaType ?? '').toLowerCase().contains('video') ||
+        (post.fileUrl ?? '').toLowerCase().contains('.mp4') ||
+        (post.fileUrl ?? '').toLowerCase().contains('.mov') ||
+        (post.fileUrl ?? '').toLowerCase().contains('.m4v') ||
+        (post.fileUrl ?? '').toLowerCase().contains('.webm') ||
+        (post.fileUrl ?? '').toLowerCase().contains('.mkv') ||
+        (post.fileUrl ?? '').toLowerCase().contains('.avi');
   }
 
   /// Toggle Like

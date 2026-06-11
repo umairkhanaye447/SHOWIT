@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:showit/core/utils/media_source_validator.dart';
-import 'package:video_player/video_player.dart';
+import 'package:cached_video_player_plus/cached_video_player_plus.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'dart:async';
+
+import 'video_manager.dart';
 
 /// Feed video: **dispose** when scrolled away so ExoPlayer buffers are freed (avoids OOM).
 /// Enhanced with automatic memory cleanup when playback is disabled for extended periods.
@@ -34,17 +36,18 @@ class VideoWidget extends StatefulWidget {
 }
 
 class _VideoWidgetState extends State<VideoWidget> {
-  VideoPlayerController? _controller;
+  CachedVideoPlayerPlusController? _controller;
   bool _initializing = false;
   bool _isInitialized = false;
   bool _hasLoadError = false;
   bool _isPlaying = false;
+  bool _showPlaybackControl = false;
   bool _isMuted = false;
   int _loadGeneration = 0;
   DateTime? _lastProgressUi;
   double _lastVisibleFraction = 0.0;
   bool _wasPlayingBeforeOverlay = false;
-  
+
   /// Timer to dispose video when paused for extended duration
   Timer? _pauseDisposeTimer;
   static const Duration _pauseDisposeDelay = Duration(seconds: 3);
@@ -76,8 +79,10 @@ class _VideoWidgetState extends State<VideoWidget> {
     _cancelPauseDisposeTimer();
     _pauseDisposeTimer = Timer(_pauseDisposeDelay, () {
       // Only dispose if still paused and not playback enabled
-      if (!widget.isPlaybackEnabled && _controller != null && 
-          !_controller!.value.isPlaying && mounted) {
+      if (!widget.isPlaybackEnabled &&
+          _controller != null &&
+          !_controller!.value.isPlaying &&
+          mounted) {
         _releasePlayer();
       }
     });
@@ -101,15 +106,12 @@ class _VideoWidgetState extends State<VideoWidget> {
     final gen = _loadGeneration;
     final url = normalized!;
 
-    final c = VideoPlayerController.networkUrl(Uri.parse(url));
+    final c = await VideoControllerManager.instance.getController(url);
     try {
-      await c.initialize();
       if (!mounted || gen != _loadGeneration || widget.videoUrl != url) {
-        await c.dispose();
         return;
       }
 
-      await c.setLooping(true);
       await c.setVolume(_isMuted ? 0.0 : 1.0);
       c.addListener(_throttledVideoListener);
 
@@ -117,20 +119,25 @@ class _VideoWidgetState extends State<VideoWidget> {
         _controller = c;
         _isInitialized = true;
         _initializing = false;
+        _showPlaybackControl = false;
       });
 
       await c.play();
       if (mounted && gen == _loadGeneration) {
-        setState(() => _isPlaying = true);
+        setState(() {
+          _isPlaying = true;
+          _showPlaybackControl = false;
+        });
       }
       _cancelPauseDisposeTimer();
     } catch (_) {
-      await c.dispose();
+      await VideoControllerManager.instance.pause(url);
       if (mounted) {
         setState(() {
           _initializing = false;
           _isInitialized = false;
           _hasLoadError = true;
+          _showPlaybackControl = false;
         });
       }
     }
@@ -147,10 +154,11 @@ class _VideoWidgetState extends State<VideoWidget> {
     _isInitialized = false;
     _hasLoadError = false;
     _isPlaying = false;
+    _showPlaybackControl = false;
 
     if (c != null) {
       c.removeListener(_throttledVideoListener);
-      c.dispose();
+      unawaited(VideoControllerManager.instance.pause(widget.videoUrl));
     }
     if (notify && mounted) setState(() {});
   }
@@ -162,7 +170,12 @@ class _VideoWidgetState extends State<VideoWidget> {
       final c = _controller;
       if (c != null && c.value.isInitialized && c.value.isPlaying) {
         c.pause();
-        if (mounted) setState(() => _isPlaying = false);
+        if (mounted) {
+          setState(() {
+            _isPlaying = false;
+            _showPlaybackControl = false;
+          });
+        }
         // Start timer to dispose after extended pause
         _startPauseDisposeTimer();
       }
@@ -179,13 +192,28 @@ class _VideoWidgetState extends State<VideoWidget> {
           _controller!.value.isInitialized &&
           !_controller!.value.isPlaying) {
         _controller!.play();
-        if (mounted) setState(() => _isPlaying = true);
+        if (mounted) {
+          setState(() {
+            _isPlaying = true;
+            _showPlaybackControl = false;
+          });
+        }
       }
     } else if (f < _releaseThreshold) {
+      if (mounted) {
+        setState(() {
+          _showPlaybackControl = false;
+        });
+      }
       _releasePlayer();
     } else {
       _controller?.pause();
-      if (mounted) setState(() => _isPlaying = false);
+      if (mounted) {
+        setState(() {
+          _isPlaying = false;
+          _showPlaybackControl = false;
+        });
+      }
     }
   }
 
@@ -196,10 +224,12 @@ class _VideoWidgetState extends State<VideoWidget> {
       if (c.value.isPlaying) {
         c.pause();
         _isPlaying = false;
+        _showPlaybackControl = true;
         _startPauseDisposeTimer();
       } else {
         c.play();
         _isPlaying = true;
+        _showPlaybackControl = false;
         _cancelPauseDisposeTimer();
       }
     });
@@ -231,14 +261,24 @@ class _VideoWidgetState extends State<VideoWidget> {
     if (!widget.isPlaybackEnabled) {
       _wasPlayingBeforeOverlay = c.value.isPlaying;
       c.pause();
-      if (mounted) setState(() => _isPlaying = false);
+      if (mounted) {
+        setState(() {
+          _isPlaying = false;
+          _showPlaybackControl = false;
+        });
+      }
       // Start timer to dispose after extended pause
       _startPauseDisposeTimer();
     } else {
       _cancelPauseDisposeTimer();
       if (_wasPlayingBeforeOverlay && _lastVisibleFraction >= _playThreshold) {
         c.play();
-        if (mounted) setState(() => _isPlaying = true);
+        if (mounted) {
+          setState(() {
+            _isPlaying = true;
+            _showPlaybackControl = false;
+          });
+        }
       }
       _wasPlayingBeforeOverlay = false;
     }
@@ -263,7 +303,7 @@ class _VideoWidgetState extends State<VideoWidget> {
                     child: Center(
                       child: AspectRatio(
                         aspectRatio: _controller!.value.aspectRatio,
-                        child: VideoPlayer(_controller!),
+                        child: CachedVideoPlayerPlus(_controller!),
                       ),
                     ),
                   ),
@@ -277,7 +317,7 @@ class _VideoWidgetState extends State<VideoWidget> {
                       child: SizedBox(
                         width: _controller!.value.size.width,
                         height: _controller!.value.size.height,
-                        child: VideoPlayer(_controller!),
+                        child: CachedVideoPlayerPlus(_controller!),
                       ),
                     ),
                   ),
@@ -286,26 +326,27 @@ class _VideoWidgetState extends State<VideoWidget> {
                 Center(
                   child: AspectRatio(
                     aspectRatio: _controller!.value.aspectRatio,
-                    child: VideoPlayer(_controller!),
+                    child: CachedVideoPlayerPlus(_controller!),
                   ),
                 ),
-              Center(
-                child: GestureDetector(
-                  onTap: _togglePlayPause,
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      color: Colors.black45,
-                      shape: BoxShape.circle,
-                    ),
-                    padding: const EdgeInsets.all(12),
-                    child: Icon(
-                      _isPlaying ? Icons.pause : Icons.play_arrow,
-                      color: Colors.white,
-                      size: 30,
+              if (_showPlaybackControl && !_isPlaying)
+                Center(
+                  child: GestureDetector(
+                    onTap: _togglePlayPause,
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.black45,
+                        shape: BoxShape.circle,
+                      ),
+                      padding: const EdgeInsets.all(12),
+                      child: const Icon(
+                        Icons.play_arrow,
+                        color: Colors.white,
+                        size: 32,
+                      ),
                     ),
                   ),
                 ),
-              ),
               Positioned(
                 bottom: 10,
                 right: 10,
@@ -375,90 +416,77 @@ class _VideoWidgetState extends State<VideoWidget> {
                 )
               else
                 Container(color: Colors.black12),
-              const Center(
-                child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
             ],
           );
 
     return VisibilityDetector(
       key: Key(widget.videoUrl),
       onVisibilityChanged: _onVisibilityChanged,
-      child: widget.useNaturalHeight
-          ? (_isInitialized && _controller != null)
-                ? ColoredBox(
-                    color: Colors.black,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final width = constraints.maxWidth.isFinite
-                            ? constraints.maxWidth
-                            : MediaQuery.sizeOf(context).width;
-                        final aspect = _controller!.value.aspectRatio;
-                        final safeAspect = aspect > 0 ? aspect : (16 / 9);
-                        final targetHeight = width / safeAspect;
-                        return AnimatedSize(
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
-                          alignment: Alignment.topCenter,
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: targetHeight,
-                            child: stackChild,
-                          ),
-                        );
-                      },
-                    ),
-                  )
-                : SizedBox(
-                    width: double.infinity,
-                    height: widget.fixedHeight,
-                    child: _hasLoadError
-                        ? const Center(
-                            child: Icon(
-                              Icons.play_circle_fill,
-                              color: Colors.white70,
-                              size: 42,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _togglePlayPause,
+        child: widget.useNaturalHeight
+            ? (_isInitialized && _controller != null)
+                  ? ColoredBox(
+                      color: Colors.black,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final width = constraints.maxWidth.isFinite
+                              ? constraints.maxWidth
+                              : MediaQuery.sizeOf(context).width;
+                          final aspect = _controller!.value.aspectRatio;
+                          final safeAspect = aspect > 0 ? aspect : (16 / 9);
+                          final targetHeight = width / safeAspect;
+                          return AnimatedSize(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.topCenter,
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: targetHeight,
+                              child: stackChild,
                             ),
-                          )
-                        : Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (widget.previewImageUrl != null)
-                                CachedNetworkImage(
-                                  imageUrl: widget.previewImageUrl!,
-                                  fit: BoxFit.cover,
-                                  placeholder: (_, __) =>
-                                      Container(color: Colors.black26),
-                                  errorWidget: (_, __, ___) =>
-                                      Container(color: Colors.black26),
-                                )
-                              else
-                                Container(color: Colors.black26),
-                              Container(
-                                color: Colors.black.withValues(alpha: 0.24),
+                          );
+                        },
+                      ),
+                    )
+                  : SizedBox(
+                      width: double.infinity,
+                      height: widget.fixedHeight,
+                      child: _hasLoadError
+                          ? const Center(
+                              child: Icon(
+                                Icons.play_circle_fill,
+                                color: Colors.white70,
+                                size: 42,
                               ),
-                              const Center(
-                                child: SizedBox(
-                                  width: 26,
-                                  height: 26,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white70,
-                                  ),
+                            )
+                          : Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (widget.previewImageUrl != null)
+                                  CachedNetworkImage(
+                                    imageUrl: widget.previewImageUrl!,
+                                    fit: BoxFit.cover,
+                                    placeholder: (_, __) =>
+                                        Container(color: Colors.black26),
+                                    errorWidget: (_, __, ___) =>
+                                        Container(color: Colors.black26),
+                                  )
+                                else
+                                  Container(color: Colors.black26),
+                                Container(
+                                  color: Colors.black.withValues(alpha: 0.24),
                                 ),
-                              ),
-                            ],
-                          ),
-                  )
-          : Container(
-              height: widget.fixedHeight,
-              color: Colors.black,
-              child: stackChild,
-            ),
+                              ],
+                            ),
+                    )
+            : Container(
+                height: widget.fixedHeight,
+                color: Colors.black,
+                child: stackChild,
+              ),
+      ),
     );
   }
 }

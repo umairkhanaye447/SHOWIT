@@ -201,6 +201,10 @@ class MediaWidget extends StatelessWidget {
               memCacheHeight: memH,
               maxWidthDiskCache: diskW,
               maxHeightDiskCache: diskH,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
+              placeholderFadeInDuration: Duration.zero,
+              useOldImageOnUrlChange: true,
               placeholder: (_, __) => simpleThumbLoading,
               errorWidget: (_, __, ___) => frameFromVideo(),
             ),
@@ -254,26 +258,43 @@ class MediaWidget extends StatelessWidget {
       );
     }
 
-    final image = CachedNetworkImage(
+    Widget buildNetworkImage({
+      required BoxFit fit,
+      double? width,
+      double? height,
+      Alignment alignment = Alignment.center,
+    }) {
+      return CachedNetworkImage(
         imageUrl: safeUrl,
-        fit: useImageContainFit ? BoxFit.contain : BoxFit.cover,
-      alignment: imageAlignment,
-      width: forGrid ? null : double.infinity,
-      height: forGrid ? null : fixedMediaHeight,
+        fit: fit,
+        alignment: alignment,
+        width: width,
+        height: height,
         memCacheWidth: memW,
         memCacheHeight: memH,
         maxWidthDiskCache: diskW,
         maxHeightDiskCache: diskH,
-        placeholder: (_, __) => Container(color: Colors.grey.shade300),
+        filterQuality: FilterQuality.high,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        placeholderFadeInDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
+        placeholder: (context, url) => Container(color: Colors.grey.shade300),
         errorWidget: (_, __, ___) =>
             const Icon(Icons.broken_image, color: Colors.white),
-    );
+      );
+    }
 
     if (forGrid) {
       return SizedBox.expand(
         child: ColoredBox(
           color: Colors.black,
-          child: image,
+          child: buildNetworkImage(
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            alignment: imageAlignment,
+          ),
         ),
       );
     }
@@ -281,25 +302,24 @@ class MediaWidget extends StatelessWidget {
     if (useNaturalImageHeight) {
       return ColoredBox(
         color: Colors.black,
-        child: CachedNetworkImage(
-          imageUrl: safeUrl,
-          fit: BoxFit.fitWidth,
-          alignment: Alignment.topCenter,
-          width: double.infinity,
-          memCacheWidth: memW,
-          memCacheHeight: memH,
-          maxWidthDiskCache: diskW,
-          maxHeightDiskCache: diskH,
-          placeholder: (_, __) => SizedBox(
-            height: 260,
-            child: Container(color: Colors.grey.shade300),
-          ),
-          errorWidget: (_, __, ___) => const SizedBox(
-            height: 260,
-            child: Center(
-              child: Icon(Icons.broken_image, color: Colors.white),
-            ),
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : MediaQuery.sizeOf(context).width;
+            final targetHeight = width * 1.28;
+
+            return SizedBox(
+              width: double.infinity,
+              height: targetHeight,
+              child: buildNetworkImage(
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: targetHeight,
+                alignment: Alignment.topCenter,
+              ),
+            );
+          },
         ),
       );
     }
@@ -310,7 +330,12 @@ class MediaWidget extends StatelessWidget {
         height: fixedMediaHeight,
         color: Colors.transparent,
         alignment: Alignment.center,
-        child: image,
+        child: buildNetworkImage(
+          fit: BoxFit.contain,
+          width: double.infinity,
+          height: fixedMediaHeight,
+          alignment: imageAlignment,
+        ),
       );
     }
 
@@ -321,7 +346,14 @@ class MediaWidget extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ClipRect(child: image),
+            ClipRect(
+              child: buildNetworkImage(
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: fixedMediaHeight,
+                alignment: imageAlignment,
+              ),
+            ),
           ],
         ),
       );
@@ -331,7 +363,12 @@ class MediaWidget extends StatelessWidget {
       width: double.infinity,
       height: fixedMediaHeight,
       color: Colors.black,
-      child: image,
+      child: buildNetworkImage(
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: fixedMediaHeight,
+        alignment: imageAlignment,
+      ),
     );
   }
 }

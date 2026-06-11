@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -25,6 +26,28 @@ class VideoFrameThumbnail extends StatefulWidget {
 
   @override
   State<VideoFrameThumbnail> createState() => _VideoFrameThumbnailState();
+}
+
+class _ThumbnailCache {
+  static final _cache = LinkedHashMap<String, Uint8List>();
+  static const int _maxSize = 100;
+
+  static Uint8List? get(String key) {
+    if (_cache.containsKey(key)) {
+      // Move to end (most recently used)
+      final value = _cache.remove(key)!;
+      _cache[key] = value;
+      return value;
+    }
+    return null;
+  }
+
+  static void put(String key, Uint8List bytes) {
+    _cache[key] = bytes;
+    if (_cache.length > _maxSize) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
 }
 
 class _VideoFrameThumbnailState extends State<VideoFrameThumbnail> {
@@ -64,6 +87,20 @@ class _VideoFrameThumbnailState extends State<VideoFrameThumbnail> {
       }
       return;
     }
+
+    final cacheKey = '${url}_${widget.maxWidth}_${widget.timeMs}';
+    final cached = _ThumbnailCache.get(cacheKey);
+    if (cached != null) {
+      if (mounted) {
+        setState(() {
+          _bytes = cached;
+          _loading = false;
+          _failed = false;
+        });
+      }
+      return;
+    }
+
     try {
       final b = await VideoThumbnail.thumbnailData(
         video: url,
@@ -73,6 +110,9 @@ class _VideoFrameThumbnailState extends State<VideoFrameThumbnail> {
         timeMs: widget.timeMs,
       );
       if (!mounted) return;
+      if (b != null && b.isNotEmpty) {
+        _ThumbnailCache.put(cacheKey, b);
+      }
       setState(() {
         _bytes = b;
         _loading = false;

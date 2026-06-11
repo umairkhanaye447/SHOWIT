@@ -19,7 +19,7 @@ class ProfileController extends GetxController {
   /// controls expand / collapse of top white section
   final isExpanded = true.obs;
 
-  /// 0 = all posts, 1 = images only, 2 = engagement activity
+  /// 0 = images, 1 = videos, 2 = liked media
   final selectedMediaTab = 0.obs;
 
   @override
@@ -28,7 +28,7 @@ class ProfileController extends GetxController {
 
     // Convert Get.arguments safely to int
     userId = int.tryParse(Get.arguments.toString());
-    log("userid.....${userId}");
+    log("userid.....$userId");
     if (userId != null) {
       fetchProfile();
     }
@@ -44,19 +44,15 @@ class ProfileController extends GetxController {
 
   List<Work> get filteredWorks {
     final works = profile.value.data?.works ?? <Work>[];
+    final likedWorks = profile.value.data?.likedWorks ?? <Work>[];
+
     if (selectedMediaTab.value == 1) {
-      return works.where(_isImageWork).toList();
+      return works.where(_isVideoWork).toList();
     }
     if (selectedMediaTab.value == 2) {
-      final sorted = [...works];
-      sorted.sort((a, b) => _engagementScore(b).compareTo(_engagementScore(a)));
-      return sorted;
+      return likedWorks;
     }
-    return works;
-  }
-
-  int _engagementScore(Work work) {
-    return (work.likesCount ?? 0) + (work.commentsCount ?? 0);
+    return works.where(_isImageWork).toList();
   }
 
   bool _isImageWork(Work w) {
@@ -88,6 +84,23 @@ class ProfileController extends GetxController {
 
     // Prefer showing item when type is unknown rather than hiding everything.
     return true;
+  }
+
+  bool _isVideoWork(Work w) {
+    final t = (w.workType ?? '').toLowerCase().trim();
+    final file = (w.fileUrl ?? '').toLowerCase().trim();
+
+    if (t.contains('image') || t.contains('photo') || t.contains('pic')) {
+      return false;
+    }
+    if (t.contains('video')) return true;
+
+    return file.endsWith('.mp4') ||
+        file.endsWith('.mov') ||
+        file.endsWith('.m4v') ||
+        file.endsWith('.webm') ||
+        file.endsWith('.mkv') ||
+        file.endsWith('.avi');
   }
 
   Future<void> fetchProfile() async {

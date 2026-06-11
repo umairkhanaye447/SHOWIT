@@ -19,7 +19,7 @@ class ProfileView extends GetView<ProfileController> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surfaceVariant,
+      backgroundColor: theme.colorScheme.surfaceContainerHighest,
 
       body: Obx(() {
         /// loading
@@ -29,6 +29,9 @@ class ProfileView extends GetView<ProfileController> {
 
         final user = controller.profile.value.data?.user;
         final stats = controller.profile.value.data?.statistics;
+        final isOnline = user?.isOnline ?? false;
+        final statusColor = isOnline ? Colors.green : Colors.pink;
+        final statusText = isOnline ? "Online" : "Offline";
 
         return Column(
           children: [
@@ -45,7 +48,7 @@ class ProfileView extends GetView<ProfileController> {
                 color: theme.colorScheme.surface,
                 boxShadow: [
                   BoxShadow(
-                    color: theme.shadowColor.withOpacity(0.1),
+                    color: theme.shadowColor.withValues(alpha: 0.1),
                     blurRadius: 5,
                     spreadRadius: 2,
                   ),
@@ -99,12 +102,12 @@ class ProfileView extends GetView<ProfileController> {
                               color: Colors.transparent,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: const Color(0xff30D7EB),
+                                color: statusColor,
                                 width: 1.5,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
+                                  color: Colors.black.withValues(alpha: 0.05),
                                   blurRadius: 4,
                                   offset: const Offset(0, 2),
                                 ),
@@ -113,16 +116,12 @@ class ProfileView extends GetView<ProfileController> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.circle,
-                                  size: 5,
-                                  color: Colors.pink, // Matching screenshot
-                                ),
+                                Icon(Icons.circle, size: 5, color: statusColor),
                                 const SizedBox(width: 4),
                                 Text(
-                                  "Offline",
+                                  statusText,
                                   style: theme.textTheme.labelSmall?.copyWith(
-                                    color: Colors.pink,
+                                    color: statusColor,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -147,7 +146,7 @@ class ProfileView extends GetView<ProfileController> {
 
                     /// ✅ LAST SEEN
                     Text(
-                      "User profile",
+                      isOnline ? "Available now" : "Currently offline",
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Colors.grey,
                       ),
@@ -215,7 +214,7 @@ class ProfileView extends GetView<ProfileController> {
                                         Expanded(
                                           child: Center(
                                             child: Text(
-                                              "${controller.profile.value.data?.followingCount ?? 0}",
+                                              "${user?.followingCount ?? 0}",
                                               style: theme.textTheme.bodyMedium
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.bold,
@@ -226,7 +225,7 @@ class ProfileView extends GetView<ProfileController> {
                                         Expanded(
                                           child: Center(
                                             child: Text(
-                                              "0", // TODO: Add followers count to API
+                                              "${user?.followersCount ?? 0}",
                                               style: theme.textTheme.bodyMedium
                                                   ?.copyWith(
                                                     fontWeight: FontWeight.bold,
@@ -342,7 +341,6 @@ class ProfileView extends GetView<ProfileController> {
                                       child: _buildFilterButton(
                                         icon:
                                             Icons.center_focus_strong_outlined,
-                                        // label: 'All Posts',
                                         index: 0,
                                         theme: theme,
                                       ),
@@ -350,15 +348,13 @@ class ProfileView extends GetView<ProfileController> {
                                     Expanded(
                                       child: _buildFilterButton(
                                         icon: Icons.camera_alt_rounded,
-                                        // label: 'Images Only',
                                         index: 1,
                                         theme: theme,
                                       ),
                                     ),
                                     Expanded(
                                       child: _buildFilterButton(
-                                        icon: Icons.grid_view_rounded,
-                                        // label: 'Engagement',
+                                        icon: Icons.trending_up_rounded,
                                         index: 2,
                                         theme: theme,
                                       ),
@@ -370,14 +366,10 @@ class ProfileView extends GetView<ProfileController> {
                           : const SizedBox(),
                     ),
 
-                    // const SizedBox(height: 10),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Icon(
-                        Icons.menu_rounded,
-                        color: Colors.grey.shade400,
-                        size: 28,
-                      ),
+                    const SizedBox(height: 10),
+                    GestureDetector(
+                      onTap: controller.toggleExpand,
+                      child: const Icon(Icons.menu, color: Colors.grey),
                     ),
                   ],
                 ),
@@ -450,7 +442,6 @@ class ProfileView extends GetView<ProfileController> {
 
   Widget _buildFilterButton({
     required IconData icon,
-    // required String label,
     required int index,
     required ThemeData theme,
   }) {
@@ -463,7 +454,7 @@ class ProfileView extends GetView<ProfileController> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: isSelected
-                  ? theme.colorScheme.primary.withOpacity(0.15)
+                  ? theme.colorScheme.primary.withValues(alpha: 0.15)
                   : Colors.transparent,
               shape: BoxShape.circle,
             ),
@@ -472,7 +463,7 @@ class ProfileView extends GetView<ProfileController> {
               size: 24,
               color: isSelected
                   ? theme.colorScheme.primary
-                  : theme.iconTheme.color?.withOpacity(0.6),
+                  : theme.iconTheme.color?.withValues(alpha: 0.6),
             ),
           ),
           const SizedBox(height: 4),

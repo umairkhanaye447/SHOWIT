@@ -21,22 +21,33 @@ class Data {
   Statistics? statistics;
   List<dynamic> enrollments;
   List<Work> works;
+  List<Work> likedWorks;
   bool? isFollowing;
   int? followingCount;
 
-  Data({this.user, this.statistics, List<dynamic>? enrollments, List<Work>? works, this.isFollowing, this.followingCount})
+  Data({
+    this.user,
+    this.statistics,
+    List<dynamic>? enrollments,
+    List<Work>? works,
+    List<Work>? likedWorks,
+    this.isFollowing,
+    this.followingCount,
+  })
       : enrollments = enrollments ?? [],
-        works = works ?? [];
+        works = works ?? [],
+        likedWorks = likedWorks ?? [];
 
   Data.fromJson(Map<String, dynamic> json)
       : enrollments = [],
-        works = [] {
+        works = [],
+        likedWorks = [] {
     user = json['user'] != null ? ProfileUser.fromJson(json['user']) : null;
     statistics = json['statistics'] != null
         ? Statistics.fromJson(json['statistics'])
         : null;
     isFollowing = json['is_following'];
-    followingCount = json['following_count'];
+    followingCount = json['following_count'] ?? user?.followingCount;
 
     if (json['enrollments'] != null && json['enrollments'] is List) {
       enrollments = json['enrollments'] as List;
@@ -45,6 +56,11 @@ class Data {
     if (json['works'] != null && json['works'] is List) {
       works = (json['works'] as List).map((e) => Work.fromJson(e)).toList();
     }
+
+    if (json['liked_works'] != null && json['liked_works'] is List) {
+      likedWorks =
+          (json['liked_works'] as List).map((e) => Work.fromJson(e)).toList();
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -52,6 +68,7 @@ class Data {
     'statistics': statistics?.toJson(),
     'enrollments': enrollments,
     'works': works.map((e) => e.toJson()).toList(),
+    'liked_works': likedWorks.map((e) => e.toJson()).toList(),
     'is_following': isFollowing,
     'following_count': followingCount,
   };
@@ -69,6 +86,11 @@ class ProfileUser {
   String? address;
   String? city;
   String? country;
+  int? followersCount;
+  int? followingCount;
+  String? lastActiveAt;
+  bool? isOnline;
+  bool? isFollowing;
   List<String> roles;
   String? createdAt;
 
@@ -84,6 +106,11 @@ class ProfileUser {
     this.address,
     this.city,
     this.country,
+    this.followersCount,
+    this.followingCount,
+    this.lastActiveAt,
+    this.isOnline,
+    this.isFollowing,
     List<String>? roles,
     this.createdAt,
   }) : roles = roles ?? [];
@@ -101,6 +128,11 @@ class ProfileUser {
     address = json['address'];
     city = json['city'];
     country = json['country'];
+    followersCount = json['followers_count'];
+    followingCount = json['following_count'];
+    lastActiveAt = json['last_active_at'];
+    isOnline = json['is_online'];
+    isFollowing = json['is_following'];
     if (json['roles'] != null && json['roles'] is List) {
       roles = List<String>.from(json['roles']);
     }
@@ -119,6 +151,11 @@ class ProfileUser {
     'address': address,
     'city': city,
     'country': country,
+    'followers_count': followersCount,
+    'following_count': followingCount,
+    'last_active_at': lastActiveAt,
+    'is_online': isOnline,
+    'is_following': isFollowing,
     'roles': roles,
     'created_at': createdAt,
   };

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
+import 'package:showit/core/utils/media_source_validator.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:showit/core/network/api_client.dart';
 import 'package:showit/core/utils/helpers.dart';
@@ -22,7 +24,9 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final size = MediaQuery.of(context).size;
+    final mediaQuery = MediaQuery.of(context);
+    // Hero reaches just below screen center (matches reference layout).
+    final heroHeight = mediaQuery.size.height * 0.63;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -52,7 +56,7 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
                 Stack(
                   children: [
                     Container(
-                      margin: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(24),
@@ -68,17 +72,22 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
                         borderRadius: BorderRadius.circular(24),
                         child: post == null
                             ? Container(
-                                height: size.height * 0.5,
+                                height: heroHeight,
+                                width: double.infinity,
                                 color: Colors.grey.withValues(alpha: 0.1),
                               )
                             : Hero(
                                 tag: 'post_${post.id}',
-                                child: MediaWidget(
-                                  fileUrl: post.fileUrl,
-                                  mediaType: post.mediaType,
-                                  useNaturalImageHeight: true,
-                                  useNaturalVideoHeight: true,
-                                  fixedMediaHeight: size.height * 0.5,
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  height: heroHeight,
+                                  child: MediaWidget(
+                                    fileUrl: post.fileUrl,
+                                    mediaType: post.mediaType,
+                                    useVideoCoverFit: true,
+                                    useImageCoverFit: true,
+                                    fixedMediaHeight: heroHeight,
+                                  ),
                                 ),
                               ),
                       ),
@@ -176,7 +185,9 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: controller.isPushed.value
                                 ? theme.colorScheme.primary
-                                : theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                                : theme.textTheme.bodyMedium?.color?.withValues(
+                                    alpha: 0.7,
+                                  ),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -220,7 +231,8 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
                             Text(
                               formattedDate(post?.createdAt ?? ""),
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                                color: theme.textTheme.bodySmall?.color
+                                    ?.withValues(alpha: 0.7),
                               ),
                             ),
                           ],
@@ -239,9 +251,7 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
                     ),
                     child: Text(
                       post.description!,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        height: 1.4,
-                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
                     ),
                   ),
 
@@ -306,10 +316,7 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
               : Icon(icon, color: color, size: 28),
           if (label != null) ...[
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(color: color, fontSize: 16),
-            ),
+            Text(label, style: TextStyle(color: color, fontSize: 16)),
           ],
         ],
       ),
@@ -317,74 +324,24 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
   }
 
   Widget _buildMoreToExplore(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Obx(() {
       if (controller.morePosts.isEmpty) {
         return const SizedBox.shrink();
       }
 
-      final screenWidth = MediaQuery.sizeOf(context).width;
-      const sidePadding = 12.0 * 2;
-      const crossAxisSpacing = 10.0;
-      final tileWidth = (screenWidth - sidePadding - crossAxisSpacing) / 2;
-      final tileHeight = tileWidth / 0.75;
-
-      return GridView.builder(
+      return MasonryGridView.count(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 0.75,
-        ),
+        padding: const EdgeInsets.fromLTRB(5, 0, 5, 5),
+        crossAxisCount: 2,
+        crossAxisSpacing: 5,
+        mainAxisSpacing: 10,
         itemCount: controller.morePosts.length,
         itemBuilder: (context, index) {
           final post = controller.morePosts[index];
-          final isVideo = (post.mediaType ?? '').toLowerCase().contains(
-            'video',
-          );
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                Get.offNamed(
-                  AppRoutes.pinterestDetail,
-                  arguments: post,
-                  preventDuplicates: false,
-                );
-              },
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: SizedBox(
-                  height: tileHeight,
-                  width: double.infinity,
-                  child: Hero(
-                    tag: 'post_${post.id}',
-                    child: isVideo
-                        ? MediaWidget(
-                            fileUrl: post.fileUrl,
-                            mediaType: post.mediaType,
-                            thumbnailUrl: post.thumbnailUrl,
-                            previewImageUrl: post.thumbnailUrl,
-                            compactNetworkCache: true,
-                            playbackEnabled: true,
-                            useVideoCoverFit: true,
-                            fixedMediaHeight: tileHeight,
-                          )
-                        : MediaWidget(
-                            fileUrl: post.fileUrl,
-                            mediaType: post.mediaType,
-                            thumbnailUrl: post.thumbnailUrl,
-                            compactNetworkCache: true,
-                            forGrid: true,
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          );
+          return _MoreToExploreTile(post: post, index: index, theme: theme);
         },
       );
     });
@@ -397,10 +354,10 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
     final int? postId = originalPost is int
         ? originalPost
         : (originalPost is Work
-            ? originalPost.id
-            : (originalPost is community.CommunityPostModel
-                ? originalPost.id
-                : null));
+              ? originalPost.id
+              : (originalPost is community.CommunityPostModel
+                    ? originalPost.id
+                    : null));
     if (postId == null) return;
 
     final commentRepository = CommentRepository(
@@ -420,7 +377,7 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
         }
       },
     );
-    
+
     // Manually call onInit since we are not using Get.put
     commentController.onInit();
 
@@ -508,9 +465,10 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
                                     if (work.description?.isNotEmpty == true)
                                       Text(
                                         work.description!,
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          height: 1.4,
-                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(height: 1.4),
                                       ),
                                     const SizedBox(height: 20),
                                   ],
@@ -554,13 +512,17 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
                                                     style: TextStyle(
                                                       fontWeight:
                                                           FontWeight.w700,
-                                                      color: Theme.of(context).colorScheme.primary,
+                                                      color: Theme.of(
+                                                        context,
+                                                      ).colorScheme.primary,
                                                     ),
                                                   ),
                                                   const SizedBox(height: 4),
                                                   Text(
                                                     comment.comment ?? '',
-                                                    style: Theme.of(context).textTheme.bodyMedium,
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.bodyMedium,
                                                   ),
                                                 ],
                                               ),
@@ -586,6 +548,121 @@ class PinterestDetailView extends GetView<PinterestDetailController> {
           },
         );
       },
+    );
+  }
+}
+
+class _MoreToExploreTile extends StatelessWidget {
+  const _MoreToExploreTile({
+    required this.post,
+    required this.index,
+    required this.theme,
+  });
+
+  final community.CommunityPostModel post;
+  final int index;
+  final ThemeData theme;
+
+  double _tileHeight() {
+    final isVideo =
+        isLikelyVideoUrl(post.fileUrl) ||
+        (post.mediaType ?? '').toLowerCase().contains('video');
+
+    if (isVideo) {
+      return index.isEven ? 320 : 260;
+    }
+
+    switch (index % 4) {
+      case 0:
+        return 320;
+      case 1:
+        return 250;
+      case 2:
+        return 360;
+      default:
+        return 290;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isVideo =
+        isLikelyVideoUrl(post.fileUrl) ||
+        (post.mediaType ?? '').toLowerCase().contains('video');
+    final tileHeight = _tileHeight();
+
+    return GestureDetector(
+      onTap: () {
+        Get.offNamed(
+          AppRoutes.pinterestDetail,
+          arguments: post,
+          preventDuplicates: false,
+        );
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: SizedBox(
+              height: tileHeight,
+              width: double.infinity,
+              child: Hero(
+                tag: 'post_${post.id}',
+                child: isVideo
+                    ? MediaWidget(
+                        fileUrl: post.fileUrl,
+                        mediaType: post.mediaType,
+                        thumbnailUrl: post.thumbnailUrl,
+                        previewImageUrl: post.thumbnailUrl,
+                        compactNetworkCache: true,
+                        playbackEnabled: true,
+                        useVideoCoverFit: true,
+                        fixedMediaHeight: tileHeight,
+                      )
+                    : MediaWidget(
+                        fileUrl: post.fileUrl,
+                        mediaType: post.mediaType,
+                        thumbnailUrl: post.thumbnailUrl,
+                        compactNetworkCache: true,
+                        forGrid: true,
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Row(
+              children: [
+                NetworkUserAvatar(
+                  imageUrl: post.user?.profilePhoto,
+                  displayName: post.user?.name,
+                  radius: 15,
+                  onTap: () {
+                    final userId = post.user?.id;
+                    if (userId != null) {
+                      Get.toNamed(AppRoutes.profile, arguments: userId);
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    post.user?.name ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

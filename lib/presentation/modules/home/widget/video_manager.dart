@@ -1,47 +1,69 @@
 import 'dart:collection';
 import 'dart:developer';
 
-import 'package:video_player/video_player.dart';
+import 'package:cached_video_player_plus/cached_video_player_plus.dart';
 
 class VideoControllerManager {
   VideoControllerManager._();
 
   static final VideoControllerManager instance = VideoControllerManager._();
 
-  final LinkedHashMap<String, VideoPlayerController> _controllers =
-      LinkedHashMap<String, VideoPlayerController>();
+  final LinkedHashMap<String, CachedVideoPlayerPlusController> _controllers =
+      LinkedHashMap<String, CachedVideoPlayerPlusController>();
+  final Map<String, Future<CachedVideoPlayerPlusController>> _pending =
+      <String, Future<CachedVideoPlayerPlusController>>{};
 
-  /// max active videos
+  /// Keep a tiny rolling cache. TikTok-style playback works best with a small
+  /// current/previous/next buffer instead of holding many full decoders open.
   final int maxControllers = 3;
 
-  /// Get or create controller
-  Future<VideoPlayerController> getController(String url) async {
+  Future<CachedVideoPlayerPlusController> _createController(String url) async {
+    log("CREATE CONTROLLER -> $url");
+
+    final controller =
+        CachedVideoPlayerPlusController.networkUrl(Uri.parse(url));
+    await controller.initialize();
+    await controller.setLooping(true);
+
+    _controllers[url] = controller;
+    _maintainLimit();
+    return controller;
+  }
+
+  /// Get an existing controller or warm a new one.
+  Future<CachedVideoPlayerPlusController> getController(String url) async {
     final existing = _controllers.remove(url);
     if (existing != null) {
       _controllers[url] = existing;
       return existing;
     }
 
-    log("CREATE CONTROLLER -> $url");
+    final pending = _pending[url];
+    if (pending != null) {
+      return pending;
+    }
 
-    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    final future = _createController(url);
+    _pending[url] = future;
 
-    await Future.delayed(const Duration(milliseconds: 200));
-    await controller.initialize();
-
-    await controller.setLooping(true);
-
-    _controllers[url] = controller;
-
-    _maintainLimit();
-
-    return controller;
+    try {
+      return await future;
+    } finally {
+      _pending.remove(url);
+    }
   }
 
   Future<void> preload(String url) async {
     final controller = await getController(url);
     if (controller.value.isPlaying) {
       await controller.pause();
+    }
+  }
+
+  Future<void> preloadMany(Iterable<String> urls) async {
+    for (final url in urls) {
+      if (url.trim().isEmpty) continue;
+      await preload(url);
     }
   }
 
@@ -80,12 +102,11 @@ class VideoControllerManager {
     );
 
     log("DISPOSE CONTROLLER -> $firstKey");
-
     _controllers[firstKey]?.dispose();
     _controllers.remove(firstKey);
   }
 
-  VideoPlayerController? getExisting(String url) {
+  CachedVideoPlayerPlusController? getExisting(String url) {
     return _controllers[url];
   }
 
@@ -100,5 +121,6 @@ class VideoControllerManager {
       c.dispose();
     }
     _controllers.clear();
+    _pending.clear();
   }
 }

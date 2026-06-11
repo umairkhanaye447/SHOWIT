@@ -49,9 +49,7 @@ class VideoFeedScreen extends GetView<HomeController> {
                             Text(
                               controller.feedLoadError.value!,
                               textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: Colors.black87,
-                              ),
+                              style: theme.textTheme.bodyLarge,
                             ),
                             const SizedBox(height: 16),
                             FilledButton(
@@ -80,9 +78,7 @@ class VideoFeedScreen extends GetView<HomeController> {
                     child: Center(
                       child: Text(
                         'No posts yet. Pull down to refresh.',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: Colors.black87,
-                        ),
+                        style: theme.textTheme.bodyLarge,
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -100,10 +96,10 @@ class VideoFeedScreen extends GetView<HomeController> {
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 20),
               crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 4,
               itemCount:
                   controller.posts.length + (controller.hasMoreFeed ? 1 : 0),
               itemBuilder: (context, index) {
@@ -132,6 +128,7 @@ class _FeedPostTile extends StatelessWidget {
   final CommunityPostModel post;
   final int index;
   final ThemeData theme;
+  static const double _heightScale = 1.15;
 
   double _tileHeight() {
     final isVideo =
@@ -139,18 +136,18 @@ class _FeedPostTile extends StatelessWidget {
         (post.mediaType ?? '').toLowerCase().contains('video');
 
     if (isVideo) {
-      return index.isEven ? 320 : 260;
+      return (index.isEven ? 320 : 260) * _heightScale;
     }
 
     switch (index % 4) {
       case 0:
-        return 320;
+        return 320 * _heightScale;
       case 1:
-        return 250;
+        return 250 * _heightScale;
       case 2:
-        return 360;
+        return 360 * _heightScale;
       default:
-        return 290;
+        return 290 * _heightScale;
     }
   }
 
@@ -217,7 +214,6 @@ class _FeedPostTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: Colors.black87,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -237,14 +233,14 @@ class _GridLoadingState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 24),
       child: MasonryGridView.count(
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
         crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 4,
         itemCount: 6,
         itemBuilder: (_, index) => _FeedTileShimmer(index: index),
       ),
@@ -256,14 +252,15 @@ class _FeedTileShimmer extends StatelessWidget {
   const _FeedTileShimmer({required this.index});
 
   final int index;
+  static const double _heightScale = 1.20;
 
   @override
   Widget build(BuildContext context) {
     final tileHeight = switch (index % 4) {
-      0 => 320.0,
-      1 => 250.0,
-      2 => 360.0,
-      _ => 290.0,
+      0 => 320.0 * _heightScale,
+      1 => 250.0 * _heightScale,
+      2 => 360.0 * _heightScale,
+      _ => 290.0 * _heightScale,
     };
 
     return Shimmer.fromColors(

@@ -54,6 +54,7 @@ class HomeService {
 
     return response.data;
   }
+
   Future<dynamic> getFollowTalents({
     int limit = 10,
   }) async {
@@ -111,7 +112,4 @@ class HomeService {
     final response = await apiClient.delete("works/$id/push");
     return response.data;
   }
-
-
-
 }
