@@ -280,7 +280,10 @@ class ReelsScreen extends GetView<HomeController> {
       homerepository: Get.find<HomeRepository>(),
       fixedPostId: post.id,
       onCommentsCountChanged: (newCount) {
-        final originalIndex = controller.posts.indexOf(post);
+        // Use id-based lookup to avoid indexOf returning -1 on stale reference.
+        final originalIndex = controller.posts.indexWhere(
+          (p) => p.id == post.id,
+        );
         if (originalIndex != -1) {
           final p = controller.posts[originalIndex];
           p.commentsCount = newCount;
@@ -290,9 +293,11 @@ class ReelsScreen extends GetView<HomeController> {
       },
     );
 
-    // Manually call onInit since we are not using Get.put
+    // Manually call onInit since we are not using Get.put.
     commentController.onInit();
 
+    // Always call onClose() when the sheet is dismissed to release
+    // timers, streams, and TextEditingControllers (prevents leaks).
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -572,7 +577,11 @@ class ReelsScreen extends GetView<HomeController> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      // Release all resources held by the manually-created CommentController:
+      // TextEditingControllers, timers, streams, etc.
+      commentController.onClose();
+    });
   }
 
   Future<void> _showReplySheet(

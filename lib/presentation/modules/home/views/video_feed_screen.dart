@@ -217,7 +217,11 @@ class _FeedPostTileState extends State<_FeedPostTile>
                         thumbnailUrl: widget.post.thumbnailUrl,
                         previewImageUrl: widget.post.thumbnailUrl,
                         compactNetworkCache: true,
-                        playbackEnabled: true,
+                        // Grid tiles show thumbnail only — full playback only
+                        // in the detail view. This prevents OOM from too many
+                        // simultaneous ExoPlayer instances.
+                        showThumbnailOnly: true,
+                        playbackEnabled: false,
                         useVideoCoverFit: true,
                         fixedMediaHeight: tileHeight,
                         onMediaTap: () {

@@ -18,7 +18,7 @@
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
 	<false></false>
-	<key>IS_APPINVITE_ENABLED</key>
+	<key>IS_APPINVITE_ENABLED</key>    
 	<true></true>
 	<key>IS_GCM_ENABLED</key>
 	<true></true>
@@ -26,5 +26,7 @@
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
 	<string>1:403532366034:ios:0837810a03a2d9ca482d0b</string>
+	<key>DATABASE_URL</key>
+	<string>https://showit-44abe-default-rtdb.firebaseio.com</string>
 </dict>
 </plist>

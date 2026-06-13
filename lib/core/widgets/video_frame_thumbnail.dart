@@ -1,11 +1,43 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
+/// A lightweight semaphore to bound the number of concurrent async operations.
+class _Semaphore {
+  _Semaphore(this._maxCount);
+
+  final int _maxCount;
+  int _currentCount = 0;
+  final Queue<Completer<void>> _waitQueue = Queue();
+
+  Future<void> acquire() async {
+    if (_currentCount < _maxCount) {
+      _currentCount++;
+      return;
+    }
+    final completer = Completer<void>();
+    _waitQueue.add(completer);
+    await completer.future;
+  }
+
+  void release() {
+    if (_waitQueue.isNotEmpty) {
+      final next = _waitQueue.removeFirst();
+      next.complete();
+    } else {
+      _currentCount--;
+    }
+  }
+}
+
 /// One JPEG frame from a remote or local video URL, for grid cards when the
 /// API does not provide [thumbnail_url].
+///
+/// A global semaphore caps simultaneous frame-decode operations at 2 to
+/// prevent OOM / ANR on devices with limited memory.
 class VideoFrameThumbnail extends StatefulWidget {
   const VideoFrameThumbnail({
     super.key,
@@ -28,15 +60,15 @@ class VideoFrameThumbnail extends StatefulWidget {
   State<VideoFrameThumbnail> createState() => _VideoFrameThumbnailState();
 }
 
+/// LRU in-memory cache for decoded frames (max 100 entries).
 class _ThumbnailCache {
   static final _cache = LinkedHashMap<String, Uint8List>();
   static const int _maxSize = 100;
 
   static Uint8List? get(String key) {
     if (_cache.containsKey(key)) {
-      // Move to end (most recently used)
       final value = _cache.remove(key)!;
-      _cache[key] = value;
+      _cache[key] = value; // Move to end (most recently used).
       return value;
     }
     return null;
@@ -51,6 +83,10 @@ class _ThumbnailCache {
 }
 
 class _VideoFrameThumbnailState extends State<VideoFrameThumbnail> {
+  /// Max 2 simultaneous video-frame decode operations across all instances.
+  /// Prevents memory spikes and ANR when the grid contains many frame-less videos.
+  static final _Semaphore _decodeSemaphore = _Semaphore(2);
+
   Uint8List? _bytes;
   bool _loading = true;
   bool _failed = false;
@@ -79,29 +115,21 @@ class _VideoFrameThumbnailState extends State<VideoFrameThumbnail> {
     final url = widget.videoUrl.trim();
     if (url.isEmpty ||
         !(url.startsWith('http://') || url.startsWith('https://'))) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _failed = true;
-        });
-      }
+      if (mounted) setState(() { _loading = false; _failed = true; });
       return;
     }
 
     final cacheKey = '${url}_${widget.maxWidth}_${widget.timeMs}';
     final cached = _ThumbnailCache.get(cacheKey);
     if (cached != null) {
-      if (mounted) {
-        setState(() {
-          _bytes = cached;
-          _loading = false;
-          _failed = false;
-        });
-      }
+      if (mounted) setState(() { _bytes = cached; _loading = false; _failed = false; });
       return;
     }
 
+    // Acquire semaphore slot — waits if 2 decodes are already in progress.
+    await _decodeSemaphore.acquire();
     try {
+      if (!mounted) return;
       final b = await VideoThumbnail.thumbnailData(
         video: url,
         imageFormat: ImageFormat.JPEG,
@@ -120,10 +148,9 @@ class _VideoFrameThumbnailState extends State<VideoFrameThumbnail> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _failed = true;
-      });
+      setState(() { _loading = false; _failed = true; });
+    } finally {
+      _decodeSemaphore.release();
     }
   }
 

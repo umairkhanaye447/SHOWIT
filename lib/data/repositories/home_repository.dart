@@ -1,12 +1,14 @@
-
-
+import 'abstract/i_home_repository.dart';
 import '../services/home_service.dart';
 
-class HomeRepository {
+/// Concrete implementation of [IHomeRepository].
+/// Controllers depend on [IHomeRepository], never on this class directly.
+class HomeRepository implements IHomeRepository {
   final HomeService service;
 
   HomeRepository(this.service);
 
+  @override
   Future<dynamic> getCommunityPosts({
     required int page,
     int perPage = 15,
@@ -15,7 +17,7 @@ class HomeRepository {
     int? userId,
     String? sort,
   }) async {
-    final response = await service.getCommunityPosts(
+    return service.getCommunityPosts(
       page: page,
       perPage: perPage,
       search: search,
@@ -23,43 +25,28 @@ class HomeRepository {
       userId: userId,
       sort: sort,
     );
-
-    return response;
   }
 
-  Future likePost(int id) async {
-    final response = await service.likePost(id);
-    return response;
-  }
-  Future getFollowTalents({
-    int limit = 10,
-  }) async {
-    return await service.getFollowTalents(
-      limit: limit,
-    );
-  }
-  Future searchUsers({
-    required String query,
-    int perPage = 15,
-  }) async {
-    return await service.searchUsers(
-      query: query,
-      perPage: perPage,
-    );
-  }
-  Future followUser(int userId) async {
-    return await service.followUser(userId);
-  }
+  @override
+  Future<dynamic> likePost(int id) => service.likePost(id);
 
-  Future unfollowUser(int userId) async {
-    return await service.unfollowUser(userId);
-  }
-  Future pushPost(int id) async {
-    return await service.pushPost(id);
-  }
+  @override
+  Future<dynamic> getFollowTalents({int limit = 10}) =>
+      service.getFollowTalents(limit: limit);
 
-  Future unpushPost(int id) async {
-    return await service.unpushPost(id);
-  }
+  @override
+  Future<dynamic> searchUsers({required String query, int perPage = 15}) =>
+      service.searchUsers(query: query, perPage: perPage);
 
+  @override
+  Future<dynamic> followUser(int userId) => service.followUser(userId);
+
+  @override
+  Future<dynamic> unfollowUser(int userId) => service.unfollowUser(userId);
+
+  @override
+  Future<dynamic> pushPost(int id) => service.pushPost(id);
+
+  @override
+  Future<dynamic> unpushPost(int id) => service.unpushPost(id);
 }

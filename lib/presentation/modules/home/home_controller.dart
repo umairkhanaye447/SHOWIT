@@ -238,8 +238,11 @@ class HomeController extends GetxController {
 
   static const int _initialFeedPageSize = 10;
   static const int _initialMediaWarmupCount = 10;
-  static const int _initialVideoWarmupCount = 5;
+  /// Reduced from 5 → 3: fewer simultaneous network + decode operations at
+  /// startup prevents ANR and reduces time-to-interactive.
+  static const int _initialVideoWarmupCount = 3;
   static const double _feedPrefetchExtentAfter = 1400;
+
 
   int get currentFeedPage => page;
   bool get hasMoreFeed => _hasMore;
@@ -378,7 +381,16 @@ class HomeController extends GetxController {
     }
   }
 
+  DateTime? _lastPrefetchAt;
+
   Future<void> prefetchNextFeedPage() async {
+    // Rate-limit: skip if we prefetched within the last second.
+    final now = DateTime.now();
+    if (_lastPrefetchAt != null &&
+        now.difference(_lastPrefetchAt!) < const Duration(seconds: 1)) {
+      return;
+    }
+    _lastPrefetchAt = now;
     await fetchMorePosts();
   }
 
@@ -429,27 +441,21 @@ class HomeController extends GetxController {
       }
     }
 
-    final imageWarmups = imageUrls
-        .where(_shouldWarmMediaUrl)
-        .take(_initialMediaWarmupCount)
-        .map((url) => precacheImage(CachedNetworkImageProvider(url), context));
+    final imageWarmup = Future.wait(
+      imageUrls
+          .where(_shouldWarmMediaUrl)
+          .take(_initialMediaWarmupCount)
+          .map((url) => precacheImage(CachedNetworkImageProvider(url), context))
+          .toList(),
+    ).catchError((_) {}); // Don't let image warmup errors block video warmup.
 
-    await Future.wait(imageWarmups);
+    final videoWarmup = VideoControllerManager.instance.preloadMany(
+      videoUrls.where(_shouldWarmMediaUrl).take(_initialVideoWarmupCount),
+    );
 
-    final videoWarmups = videoUrls
-        .where(_shouldWarmMediaUrl)
-        .take(_initialVideoWarmupCount)
-        .map((url) async {
-          try {
-            await VideoControllerManager.instance.preload(url);
-          } catch (e) {
-            if (kDebugMode) {
-              debugPrint('Video warmup failed for $url: $e');
-            }
-          }
-        });
-
-    await Future.wait(videoWarmups);
+    // Run image and video warmup CONCURRENTLY — image warmup should not
+    // block video warmup (which is more critical for smooth Reels).
+    await Future.wait([imageWarmup, videoWarmup]);
   }
 
   String? _prefetchImageUrl(CommunityPostModel post) {
