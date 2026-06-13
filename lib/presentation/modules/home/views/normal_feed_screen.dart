@@ -161,13 +161,16 @@ Widget _postItem(
         ),
         GestureDetector(
           onTap: () => Get.toNamed(AppRoutes.pinterestDetail, arguments: post),
-          child: MediaWidget(
-            fileUrl: post.fileUrl,
-            mediaType: post.mediaType,
-            compactNetworkCache: true,
-            useVideoCoverFit: true,
-            useImageCoverFit: true,
-            fixedMediaHeight: 400,
+          child: Hero(
+            tag: 'post_${post.id}',
+            child: MediaWidget(
+              fileUrl: post.fileUrl,
+              mediaType: post.mediaType,
+              compactNetworkCache: true,
+              useVideoCoverFit: true,
+              useImageCoverFit: true,
+              fixedMediaHeight: 400,
+            ),
           ),
         ),
         Obx(() {

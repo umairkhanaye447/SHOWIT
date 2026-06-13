@@ -118,7 +118,7 @@ class VideoFeedScreen extends GetView<HomeController> {
   }
 }
 
-class _FeedPostTile extends StatelessWidget {
+class _FeedPostTile extends StatefulWidget {
   const _FeedPostTile({
     required this.post,
     required this.index,
@@ -128,39 +128,50 @@ class _FeedPostTile extends StatelessWidget {
   final CommunityPostModel post;
   final int index;
   final ThemeData theme;
+
+  @override
+  State<_FeedPostTile> createState() => _FeedPostTileState();
+}
+
+class _FeedPostTileState extends State<_FeedPostTile>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   static const double _heightScale = 1.15;
 
   double _tileHeight() {
     final isVideo =
-        isLikelyVideoUrl(post.fileUrl) ||
-        (post.mediaType ?? '').toLowerCase().contains('video');
+        isLikelyVideoUrl(widget.post.fileUrl) ||
+        (widget.post.mediaType ?? '').toLowerCase().contains('video');
 
     if (isVideo) {
-      return (index.isEven ? 320 : 260) * _heightScale;
+      return (widget.index.isEven ? 360 : 320) * _heightScale;
     }
 
-    switch (index % 4) {
+    switch (widget.index % 4) {
       case 0:
-        return 320 * _heightScale;
-      case 1:
-        return 250 * _heightScale;
-      case 2:
         return 360 * _heightScale;
+      case 1:
+        return 320 * _heightScale;
+      case 2:
+        return 400 * _heightScale;
       default:
-        return 290 * _heightScale;
+        return 340 * _heightScale;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isVideo =
-        isLikelyVideoUrl(post.fileUrl) ||
-        (post.mediaType ?? '').toLowerCase().contains('video');
+        isLikelyVideoUrl(widget.post.fileUrl) ||
+        (widget.post.mediaType ?? '').toLowerCase().contains('video');
     final tileHeight = _tileHeight();
 
     return GestureDetector(
       onTap: () {
-        Get.toNamed(AppRoutes.pinterestDetail, arguments: post);
+        Get.toNamed(AppRoutes.pinterestDetail, arguments: widget.post);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,24 +179,59 @@ class _FeedPostTile extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(18),
-            child: SizedBox(
-              height: tileHeight,
-              width: double.infinity,
+            child: Hero(
+              tag: 'post_${widget.post.id}',
+              placeholderBuilder: (context, size, child) => child,
+              flightShuttleBuilder:
+                  (
+                    flightContext,
+                    animation,
+                    flightDirection,
+                    fromHeroContext,
+                    toHeroContext,
+                  ) {
+                    final heroChild =
+                        flightDirection == HeroFlightDirection.push
+                        ? (fromHeroContext.widget as Hero).child
+                        : (toHeroContext.widget as Hero).child;
+                    return FadeTransition(
+                      opacity: animation.drive(
+                        Tween<double>(
+                          begin: 0.0,
+                          end: 1.0,
+                        ).chain(CurveTween(curve: Curves.easeInOut)),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: heroChild,
+                      ),
+                    );
+                  },
               child: isVideo
-                  ? MediaWidget(
-                      fileUrl: post.fileUrl,
-                      mediaType: post.mediaType,
-                      thumbnailUrl: post.thumbnailUrl,
-                      previewImageUrl: post.thumbnailUrl,
-                      compactNetworkCache: true,
-                      playbackEnabled: true,
-                      useVideoCoverFit: true,
-                      fixedMediaHeight: tileHeight,
+                  ? SizedBox(
+                      height: tileHeight,
+                      width: double.infinity,
+                      child: MediaWidget(
+                        fileUrl: widget.post.fileUrl,
+                        mediaType: widget.post.mediaType,
+                        thumbnailUrl: widget.post.thumbnailUrl,
+                        previewImageUrl: widget.post.thumbnailUrl,
+                        compactNetworkCache: true,
+                        playbackEnabled: true,
+                        useVideoCoverFit: true,
+                        fixedMediaHeight: tileHeight,
+                        onMediaTap: () {
+                          Get.toNamed(
+                            AppRoutes.pinterestDetail,
+                            arguments: widget.post,
+                          );
+                        },
+                      ),
                     )
                   : MediaWidget(
-                      fileUrl: post.fileUrl,
-                      mediaType: post.mediaType,
-                      thumbnailUrl: post.thumbnailUrl,
+                      fileUrl: widget.post.fileUrl,
+                      mediaType: widget.post.mediaType,
+                      thumbnailUrl: widget.post.thumbnailUrl,
                       compactNetworkCache: true,
                       forGrid: true,
                     ),
@@ -197,11 +243,11 @@ class _FeedPostTile extends StatelessWidget {
             child: Row(
               children: [
                 NetworkUserAvatar(
-                  imageUrl: post.user?.profilePhoto,
-                  displayName: post.user?.name,
+                  imageUrl: widget.post.user?.profilePhoto,
+                  displayName: widget.post.user?.name,
                   radius: 15,
                   onTap: () {
-                    final userId = post.user?.id;
+                    final userId = widget.post.user?.id;
                     if (userId != null) {
                       Get.toNamed(AppRoutes.profile, arguments: userId);
                     }
@@ -210,10 +256,10 @@ class _FeedPostTile extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    post.user?.name ?? '',
+                    widget.post.user?.name ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(
+                    style: widget.theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -257,10 +303,10 @@ class _FeedTileShimmer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tileHeight = switch (index % 4) {
-      0 => 320.0 * _heightScale,
-      1 => 250.0 * _heightScale,
-      2 => 360.0 * _heightScale,
-      _ => 290.0 * _heightScale,
+      0 => 340.0 * _heightScale,
+      1 => 280.0 * _heightScale,
+      2 => 380.0 * _heightScale,
+      _ => 310.0 * _heightScale,
     };
 
     return Shimmer.fromColors(

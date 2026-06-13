@@ -576,11 +576,11 @@ class _MoreToExploreTile extends StatelessWidget {
       case 0:
         return 320;
       case 1:
-        return 250;
+        return 280;
       case 2:
         return 360;
       default:
-        return 290;
+        return 300;
     }
   }
 

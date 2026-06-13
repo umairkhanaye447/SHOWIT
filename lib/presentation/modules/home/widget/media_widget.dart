@@ -81,6 +81,7 @@ class MediaWidget extends StatelessWidget {
   final Alignment imageAlignment;
   final bool useNaturalImageHeight;
   final double fixedMediaHeight;
+  final VoidCallback? onMediaTap;
 
   const MediaWidget({
     super.key,
@@ -100,6 +101,7 @@ class MediaWidget extends StatelessWidget {
     this.imageAlignment = Alignment.center,
     this.useNaturalImageHeight = false,
     this.fixedMediaHeight = 300,
+    this.onMediaTap,
   });
 
   /// ---------- SAFE IMAGE HELPER ----------
@@ -197,10 +199,6 @@ class MediaWidget extends StatelessWidget {
             CachedNetworkImage(
               imageUrl: thumb,
               fit: BoxFit.cover,
-              memCacheWidth: memW,
-              memCacheHeight: memH,
-              maxWidthDiskCache: diskW,
-              maxHeightDiskCache: diskH,
               fadeInDuration: Duration.zero,
               fadeOutDuration: Duration.zero,
               placeholderFadeInDuration: Duration.zero,
@@ -243,6 +241,7 @@ class MediaWidget extends StatelessWidget {
         useNaturalHeight: useNaturalVideoHeight,
         fixedHeight: fixedMediaHeight,
         previewImageUrl: _safeImage(previewImageUrl ?? thumbnailUrl),
+        onVideoTap: onMediaTap,
       );
     }
 
@@ -260,20 +259,12 @@ class MediaWidget extends StatelessWidget {
 
     Widget buildNetworkImage({
       required BoxFit fit,
-      double? width,
-      double? height,
       Alignment alignment = Alignment.center,
     }) {
       return CachedNetworkImage(
         imageUrl: safeUrl,
         fit: fit,
         alignment: alignment,
-        width: width,
-        height: height,
-        memCacheWidth: memW,
-        memCacheHeight: memH,
-        maxWidthDiskCache: diskW,
-        maxHeightDiskCache: diskH,
         filterQuality: FilterQuality.high,
         fadeInDuration: Duration.zero,
         fadeOutDuration: Duration.zero,
@@ -286,14 +277,13 @@ class MediaWidget extends StatelessWidget {
     }
 
     if (forGrid) {
-      return SizedBox.expand(
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 400),
         child: ColoredBox(
           color: Colors.black,
           child: buildNetworkImage(
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            alignment: imageAlignment,
+            fit: BoxFit.cover, // Crop only if it exceeds maxHeight
+            alignment: Alignment.topCenter, // Show top of tall images
           ),
         ),
       );
@@ -314,8 +304,6 @@ class MediaWidget extends StatelessWidget {
               height: targetHeight,
               child: buildNetworkImage(
                 fit: BoxFit.cover,
-                width: double.infinity,
-                height: targetHeight,
                 alignment: Alignment.topCenter,
               ),
             );
@@ -332,8 +320,6 @@ class MediaWidget extends StatelessWidget {
         alignment: Alignment.center,
         child: buildNetworkImage(
           fit: BoxFit.contain,
-          width: double.infinity,
-          height: fixedMediaHeight,
           alignment: imageAlignment,
         ),
       );
@@ -349,8 +335,6 @@ class MediaWidget extends StatelessWidget {
             ClipRect(
               child: buildNetworkImage(
                 fit: BoxFit.cover,
-                width: double.infinity,
-                height: fixedMediaHeight,
                 alignment: imageAlignment,
               ),
             ),
@@ -365,8 +349,6 @@ class MediaWidget extends StatelessWidget {
       color: Colors.black,
       child: buildNetworkImage(
         fit: BoxFit.cover,
-        width: double.infinity,
-        height: fixedMediaHeight,
         alignment: imageAlignment,
       ),
     );

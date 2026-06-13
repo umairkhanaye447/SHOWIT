@@ -19,6 +19,7 @@ class VideoWidget extends StatefulWidget {
   final bool useNaturalHeight;
   final double fixedHeight;
   final String? previewImageUrl;
+  final VoidCallback? onVideoTap;
 
   const VideoWidget({
     super.key,
@@ -29,6 +30,7 @@ class VideoWidget extends StatefulWidget {
     this.useNaturalHeight = false,
     this.fixedHeight = 300,
     this.previewImageUrl,
+    this.onVideoTap,
   });
 
   @override
@@ -55,7 +57,7 @@ class _VideoWidgetState extends State<VideoWidget> {
   static const double _playThreshold = 0.55;
 
   /// Below this, native ExoPlayer is disposed (frees ~tens of MB per video).
-  static const double _releaseThreshold = 0.30;
+  static const double _releaseThreshold = 0.01;
 
   void _throttledVideoListener() {
     if (!mounted || _controller == null) return;
@@ -65,7 +67,9 @@ class _VideoWidgetState extends State<VideoWidget> {
       return;
     }
     _lastProgressUi = now;
-    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   /// Cancel the pause dispose timer
@@ -186,6 +190,12 @@ class _VideoWidgetState extends State<VideoWidget> {
     final f = info.visibleFraction;
 
     if (f >= _playThreshold) {
+      if (_controller != null && 
+          VideoControllerManager.instance.getExisting(widget.videoUrl) != _controller) {
+        // Controller was evicted and disposed by the manager's rolling cache
+        _releasePlayer(notify: false);
+      }
+
       if (_controller == null && !_initializing) {
         _startPlayback();
       } else if (_controller != null &&
@@ -219,7 +229,13 @@ class _VideoWidgetState extends State<VideoWidget> {
 
   void _togglePlayPause() {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
+    if (c == null) return;
+    if (VideoControllerManager.instance.getExisting(widget.videoUrl) != c) {
+      _releasePlayer(notify: false);
+      _startPlayback();
+      return;
+    }
+    if (!c.value.isInitialized) return;
     setState(() {
       if (c.value.isPlaying) {
         c.pause();
@@ -237,7 +253,12 @@ class _VideoWidgetState extends State<VideoWidget> {
 
   void _toggleMute() {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
+    if (c == null) return;
+    if (VideoControllerManager.instance.getExisting(widget.videoUrl) != c) {
+      _releasePlayer(notify: false);
+      return;
+    }
+    if (!c.value.isInitialized) return;
     setState(() {
       _isMuted = !_isMuted;
       c.setVolume(_isMuted ? 0.0 : 1.0);
@@ -424,7 +445,7 @@ class _VideoWidgetState extends State<VideoWidget> {
       onVisibilityChanged: _onVisibilityChanged,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _togglePlayPause,
+        onTap: widget.onVideoTap ?? _togglePlayPause,
         child: widget.useNaturalHeight
             ? (_isInitialized && _controller != null)
                   ? ColoredBox(

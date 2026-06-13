@@ -143,8 +143,8 @@ class AppPages {
       name: AppRoutes.pinterestDetail,
       page: () => const PinterestDetailView(),
       binding: PinterestDetailBinding(),
-      transition: Transition.fadeIn,
-      transitionDuration: const Duration(milliseconds: 300),
+      customTransition: SoftZoomTransition(),
+      transitionDuration: const Duration(milliseconds: 250),
     ),
   ];
 }

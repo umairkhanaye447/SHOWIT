@@ -13,9 +13,7 @@ class VideoControllerManager {
   final Map<String, Future<CachedVideoPlayerPlusController>> _pending =
       <String, Future<CachedVideoPlayerPlusController>>{};
 
-  /// Keep a tiny rolling cache. TikTok-style playback works best with a small
-  /// current/previous/next buffer instead of holding many full decoders open.
-  final int maxControllers = 3;
+  final int maxControllers = 8;
 
   Future<CachedVideoPlayerPlusController> _createController(String url) async {
     log("CREATE CONTROLLER -> $url");
